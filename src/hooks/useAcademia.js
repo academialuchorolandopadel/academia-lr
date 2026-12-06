@@ -2,20 +2,19 @@
 //
 // Estructura en Firestore:
 //   /alumnos/{id}                   ← datos base del alumno
-//   /alumnos/{id}/asistencia/{key}  ← { fecha: "07/04", marca: "P" }
-//   /alumnos/{id}/pagos/{mes}       ← { mes: "Enero", monto: 650000 }
+//   /alumnos/{id}/asistencia/{key}  ← { fecha: "07/04/2027", marca: "P" }  key "07-04-2027"
+//                                      (los de 2026 pueden ser { fecha: "07/04" } con key "07-04")
+//   /alumnos/{id}/pagos/{autoId}    ← { fecha: "2027-04-07", mes: "Abril", monto, clases }
 //   /config/horarios                ← { horas: [...], asign: { "Lunes|9:00": [nombres] } }
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, limit } from 'firebase/firestore'
 import { db } from '../firebase'
-import { SCHEDULE_SLOTS, DIAS_KEYS, DIAS_LABEL, PLANES, MESES, TEMAS_DEFAULT, normalizeTemas, HEAD_UID, COACHES } from '../constants'
+import { SCHEDULE_SLOTS, DIAS_KEYS, DIAS_LABEL, PLANES, MESES, TEMAS_DEFAULT, normalizeTemas, HEAD_UID, COACHES, conAnio, dateKey } from '../constants'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
-const dateKey = (f) => {
-  const [d, m] = String(f).split('/').map(Number)
-  return (m || 0) * 100 + (d || 0)
-}
+// Id del documento de asistencia: "07/04/2027" → "07-04-2027"
+const asistKey = (f) => String(f).replace(/\//g, '-')
 // Clases dadas (consumen del paquete): P (presente), I (injustificada, no avisó),
 // R (recuperada). X (a reprogramar) NO cuenta: queda pendiente de recuperar.
 const countRealizadas = (asistencia) =>
@@ -62,9 +61,16 @@ function horariosRef(uid) {
 async function fetchAlumnoFull(docSnap) {
   const base = { ...docSnap.data(), id: docSnap.id }
   const asistSnap = await getDocs(collection(db, 'alumnos', docSnap.id, 'asistencia'))
-  base.asistencia = asistSnap.docs
-    .map(d => ({ f: d.data().fecha, m: d.data().marca, tema: d.data().tema || "", comentario: d.data().comentario || "" }))
-    .sort((a, b) => dateKey(a.f) - dateKey(b.f))
+  // Lo viejo sin año se lee como 2026. _doc = id real del documento (para pasarlo al formato nuevo si se edita).
+  // Si por un corte quedaron las dos versiones del mismo día, manda la que ya tiene año.
+  const porFecha = {}
+  asistSnap.docs.forEach(d => {
+    const x = d.data()
+    const rec = { f: conAnio(x.fecha), m: x.marca, tema: x.tema || "", comentario: x.comentario || "", _doc: d.id }
+    const prev = porFecha[rec.f]
+    if (!prev || d.id === asistKey(rec.f)) porFecha[rec.f] = rec
+  })
+  base.asistencia = Object.values(porFecha).sort((a, b) => dateKey(a.f) - dateKey(b.f))
   const pagosSnap = await getDocs(collection(db, 'alumnos', docSnap.id, 'pagos'))
   base.pagosDetalle = pagosSnap.docs.map(d => {
     const x = d.data()
@@ -104,10 +110,15 @@ async function syncToFirestore(oldS, newS) {
       || (prev.tema || "") !== (rec.tema || "")
       || (prev.comentario || "") !== (rec.comentario || "")
     if (changed) {
-      const key = rec.f.replace('/', '-')
+      const f = conAnio(rec.f)
+      const key = asistKey(f)
       await setDoc(doc(db, 'alumnos', id, 'asistencia', key), {
-        fecha: rec.f, marca: rec.m, tema: rec.tema || "", comentario: rec.comentario || ""
+        fecha: f, marca: rec.m, tema: rec.tema || "", comentario: rec.comentario || ""
       })
+      // Si era un registro viejo ("07-04", sin año), se borra: ya quedó guardado como "07-04-2026"
+      const viejo = (prev && prev._doc) || rec._doc
+      if (viejo && viejo !== key) await deleteDoc(doc(db, 'alumnos', id, 'asistencia', viejo))
+      rec._doc = key
     }
   }
   const nuevasRealizadas = countRealizadas(newS.asistencia)

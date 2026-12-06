@@ -162,7 +162,44 @@ export const INCOME_DATA = [
   { mes:"Jun", total:7860000,  profe:5502000,  cancha:2358000 },
 ]
 
-// Ingresos mensuales por profe: seed histórico (Ene–Jun, solo head) + automático desde pagos
+// ─── Años ─────────────────────────────────────────────────────────────────────
+// La app arrancó en 2026 guardando la asistencia como "DD/MM" (sin año) y algunos
+// pagos viejos sin fecha. TODO lo que no tiene año es de 2026: se completa al leerlo.
+// Desde dic. 2026 la asistencia se guarda "DD/MM/AAAA" y los pagos siempre con fecha ISO.
+export const ANIO_SIN_DATO = 2026
+export const anioActual = () => new Date().getFullYear()
+
+// "07/04" → "07/04/2026" · "07/04/2027" queda igual
+export const conAnio = (f) => {
+  const p = String(f || "").split("/")
+  return `${p[0] || ""}/${p[1] || ""}/${p[2] || ANIO_SIN_DATO}`
+}
+export const partesFecha = (f) => {
+  const [d, m, y] = conAnio(f).split("/").map(Number)
+  return { d: d || 0, m: m || 0, y: y || ANIO_SIN_DATO }
+}
+export const anioDe = (f) => partesFecha(f).y
+// Para mostrar en lugares chicos: "07/04/2027" → "07/04"
+export const fCorta = (f) => String(f || "").slice(0, 5)
+// Date → "DD/MM/AAAA" (formato con el que se guarda la asistencia)
+export const fechaDe = (dt) =>
+  `${String(dt.getDate()).padStart(2,"0")}/${String(dt.getMonth()+1).padStart(2,"0")}/${dt.getFullYear()}`
+
+// Pagos: año y mes (0–11). Los viejos sin fecha son de 2026 y usan su campo "mes".
+export const anioPago = (p) => (p && p.fecha) ? Number(String(p.fecha).slice(0,4)) : ANIO_SIN_DATO
+export const mesPago  = (p) => (p && p.fecha) ? Number(String(p.fecha).slice(5,7)) - 1 : MESES.indexOf(p && p.mes)
+
+// Años con algún dato (pagos o asistencia) + el actual, del más nuevo al más viejo
+export const aniosConDatos = (students = []) => {
+  const set = new Set([anioActual()])
+  students.forEach(s => {
+    ;(s.pagosDetalle || []).forEach(p => set.add(anioPago(p)))
+    ;(s.asistencia || []).forEach(a => set.add(anioDe(a.f)))
+  })
+  return [...set].filter(Boolean).sort((a, b) => b - a)
+}
+
+// Ingresos mensuales por profe: seed histórico (Ene–Jun 2026, solo head) + automático desde pagos
 const MESES_CORTO = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"]
 export const ingresosMensuales = (students = [], year, conSeed = false) => {
   const auto = {}
@@ -173,7 +210,8 @@ export const ingresosMensuales = (students = [], year, conSeed = false) => {
     }
   }))
   const seed = {}
-  if (conSeed) INCOME_DATA.forEach((m, i) => { seed[i] = m })
+  // La planilla vieja es de 2026: no se mezcla con ningún otro año
+  if (conSeed && year === ANIO_SIN_DATO) INCOME_DATA.forEach((m, i) => { seed[i] = m })
   const out = []
   for (let i = 0; i < 12; i++) {
     if (seed[i]) out.push({ mes: MESES_CORTO[i], total: seed[i].total, profe: seed[i].profe, cancha: seed[i].cancha })
@@ -215,23 +253,20 @@ export const avatarColor = (name) => {
   return c[Math.abs(h) % c.length]
 }
 
-// Fecha de hoy en formato "DD/MM" (igual que la planilla)
-export const hoyDDMM = () => {
-  const d = new Date()
-  return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`
-}
+// Fecha de hoy en formato "DD/MM/AAAA" (desde dic. 2026 la asistencia lleva año)
+export const hoyDDMM = () => fechaDe(new Date())
 
-// Día de la semana corto a partir de "DD/MM" (datos 2026)
+// Día de la semana corto a partir de "DD/MM/AAAA" (o "DD/MM" viejo = 2026)
 export const diaCorto = (f) => {
-  const [d, m] = String(f).split("/").map(Number)
+  const { d, m, y } = partesFecha(f)
   const dias = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"]
-  return dias[new Date(2026, (m||1)-1, d||1).getDay()]
+  return dias[new Date(y, (m||1)-1, d||1).getDay()]
 }
 
-// Clave de orden cronológico para fechas "DD/MM"
+// Clave de orden cronológico (año, mes, día)
 export const dateKey = (f) => {
-  const [d, m] = String(f).split("/").map(Number)
-  return (m || 0) * 100 + (d || 0)
+  const { d, m, y } = partesFecha(f)
+  return y * 10000 + m * 100 + d
 }
 
 export const getNotifications = (s) => {

@@ -3,9 +3,9 @@
 // (individual / dual o grupal). Se cobran P, R e I; la X (reprogramada con aviso) no.
 // Genera el reporte semanal en PDF para mandarle al club.
 import { useState, useMemo, useEffect } from "react"
-import { B, avatarColor, fmtFull, HEAD_UID } from "../constants"
+import { B, avatarColor, fmtFull, HEAD_UID, fCorta } from "../constants"
 import {
-  calcularCancha, diasDeSemana, diasDelMes, ddmmyyyy, toMin,
+  calcularCancha, diasDeSemana, diasDelMes, ddmmyyyy, toMin, claveVieja,
   TARIFAS_DEFAULT, ETIQUETA_TIPO,
   generarPdfCancha, entregarPdf, puedeCompartirArchivos,
 } from "../utils/reporteCancha"
@@ -41,11 +41,14 @@ export function AdminCancha({ students = [], schedule, profeUid, profeNombre = "
   useEffect(() => { try { localStorage.setItem(LS_RES, JSON.stringify(resoluciones)) } catch (e) {} }, [resoluciones])
   const resolver = (clave, valor) => setResoluciones(prev => {
     const next = { ...prev }
+    const vieja = claveVieja(clave)
+    if (vieja) delete next[vieja]   // la de formato viejo se reemplaza por la nueva
     if (valor) next[clave] = valor; else delete next[clave]
     return next
   })
 
-  const fechasSemana = new Set(dias.map(d => d.f))
+  // Fechas de la semana (con año, y en 2026 también "dd/mm" para las decisiones viejas)
+  const fechasSemana = new Set(dias.flatMap(d => d.f.endsWith("/2026") ? [d.f, d.f.slice(0, 5)] : [d.f]))
   const deshacerExcluidos = () => setResoluciones(prev => {
     const next = { ...prev }
     Object.keys(next).forEach(k => { if (next[k] && next[k].excluir && fechasSemana.has(k.split("|")[1])) delete next[k] })
@@ -159,7 +162,7 @@ export function AdminCancha({ students = [], schedule, profeUid, profeNombre = "
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
         <button onClick={() => setWk(wk - 1)} style={{ padding: "7px 12px", borderRadius: 8, border: `1px solid ${B.border}`, background: B.bgCard, color: B.text, fontSize: 13, cursor: "pointer" }}>◀ Semana</button>
         <span style={{ fontSize: 12, color: B.textSub }}>
-          {dias[0].f} al {dias[5].f}
+          {fCorta(dias[0].f)} al {dias[5].f}
           {wk !== 0 && <button onClick={() => setWk(0)} style={{ marginLeft: 8, padding: "4px 9px", borderRadius: 7, border: `1px solid ${B.goldBorder}`, background: B.goldBg, color: B.gold, fontSize: 11, cursor: "pointer", fontWeight: 600 }}>Hoy</button>}
         </span>
         <button onClick={() => setWk(wk + 1)} style={{ padding: "7px 12px", borderRadius: 8, border: `1px solid ${B.border}`, background: B.bgCard, color: B.text, fontSize: 13, cursor: "pointer" }}>Semana ▶</button>
@@ -198,7 +201,7 @@ export function AdminCancha({ students = [], schedule, profeUid, profeNombre = "
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                   <div style={{ width: 24, height: 24, background: avatarColor(p.alumno.nombre), borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 8, fontWeight: 700, color: "#fff" }}>{p.alumno.iniciales}</div>
                   <span style={{ fontSize: 13, color: B.text, fontWeight: 600, flex: 1, minWidth: 0 }}>{p.alumno.nombre}</span>
-                  <span style={{ fontSize: 12, color: B.textSub }}>{p.dia.dia} {p.dia.f} · {p.marca}</span>
+                  <span style={{ fontSize: 12, color: B.textSub }}>{p.dia.dia} {fCorta(p.dia.f)} · {p.marca}</span>
                 </div>
                 <div style={{ fontSize: 11, color: B.textMuted, marginBottom: 8 }}>{p.motivo}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -251,7 +254,7 @@ export function AdminCancha({ students = [], schedule, profeUid, profeNombre = "
       {res.lineas.length === 0 && <div style={{ fontSize: 13, color: B.textMuted, marginBottom: 16 }}>Sin clases cobrables esta semana.</div>}
       {Object.values(porDia).map(({ dia, lineas }) => (
         <div key={dia.f} style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 11, color: B.textSub, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 }}>{dia.diaFull} {dia.f}</div>
+          <div style={{ fontSize: 11, color: B.textSub, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 }}>{dia.diaFull} {fCorta(dia.f)}</div>
           {lineas.map(l => (
             <div key={l.hora} style={{ ...card, padding: "10px 13px", marginBottom: 6 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -275,7 +278,7 @@ export function AdminCancha({ students = [], schedule, profeUid, profeNombre = "
                   <span key={a.id}>
                     {i > 0 && " · "}
                     {a.manual ? (
-                      <button onClick={() => { if (window.confirm(`¿Volver a revisar el horario de ${a.nombre} del ${dia.f}?`)) resolver(a.clave, null) }}
+                      <button onClick={() => { if (window.confirm(`¿Volver a revisar el horario de ${a.nombre} del ${fCorta(dia.f)}?`)) resolver(a.clave, null) }}
                         title="Horario elegido a mano: tocá para cambiarlo"
                         style={{ background: "transparent", border: "none", padding: 0, color: B.gold, fontSize: 11, cursor: "pointer", textDecoration: "underline dotted" }}>
                         {a.nombre}{a.marca !== "P" ? ` (${a.marca})` : ""} ✎

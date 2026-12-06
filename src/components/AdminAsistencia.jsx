@@ -1,6 +1,6 @@
 // src/components/AdminAsistencia.jsx
 import { useState, useMemo } from "react"
-import { B, AT, DIAS_LABEL, hoyDDMM, diaCorto, avatarColor } from "../constants"
+import { B, AT, DIAS_LABEL, hoyDDMM, diaCorto, avatarColor, fechaDe, fCorta } from "../constants"
 import { useBackClose } from "../hooks/useBackClose"
 import { canchaDe, isoDe, toMin } from "../utils/reporteCancha"
 
@@ -32,7 +32,7 @@ export function AdminAsistencia({ students, schedule, temas = [], onUpdate, onSa
     monday.setDate(base.getDate() + toMon + wk * 7)
     return cortos.map((dia, i) => {
       const d = new Date(monday); d.setDate(monday.getDate() + i)
-      const f = `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`
+      const f = fechaDe(d)   // "DD/MM/AAAA": así no se cruza con el mismo día de otro año
       return { f, dia, diaFull: DIAS_LABEL[i], date: d, iso: isoDe(d) }
     })
   }, [wk])
@@ -198,7 +198,7 @@ export function AdminAsistencia({ students, schedule, temas = [], onUpdate, onSa
       {/* Navegación de semanas */}
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10,flexWrap:"wrap"}}>
         <button onClick={()=>setWk(wk-1)} style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.border}`,background:B.bgCard,color:B.text,fontSize:13,cursor:"pointer"}}>◀ Semana</button>
-        <span style={{fontSize:12,color:B.textSub}}>{cols[0].f} al {cols[5].f}{wk!==0 && <button onClick={()=>setWk(0)} style={{marginLeft:8,padding:"4px 9px",borderRadius:7,border:`1px solid ${B.goldBorder}`,background:B.goldBg,color:B.gold,fontSize:11,cursor:"pointer",fontWeight:600}}>Hoy</button>}</span>
+        <span style={{fontSize:12,color:B.textSub}}>{fCorta(cols[0].f)} al {cols[5].f}{wk!==0 && <button onClick={()=>setWk(0)} style={{marginLeft:8,padding:"4px 9px",borderRadius:7,border:`1px solid ${B.goldBorder}`,background:B.goldBg,color:B.gold,fontSize:11,cursor:"pointer",fontWeight:600}}>Hoy</button>}</span>
         <button onClick={()=>setWk(wk+1)} style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.border}`,background:B.bgCard,color:B.text,fontSize:13,cursor:"pointer"}}>Semana ▶</button>
       </div>
 
@@ -209,7 +209,7 @@ export function AdminAsistencia({ students, schedule, temas = [], onUpdate, onSa
           return (
             <button key={c.f} onClick={()=>setFocus(i)}
               style={{padding:"7px 10px",borderRadius:8,border:`1px solid ${on?B.gold:B.border}`,background:on?B.goldBg:B.bgCard,color:on?B.gold:B.textSub,fontSize:12,fontWeight:on?600:400,cursor:"pointer",textAlign:"center",lineHeight:1.2}}>
-              {c.dia}<br/><span style={{fontSize:10,opacity:0.8}}>{c.f}{c.f===hoy?" ★":""}</span>
+              {c.dia}<br/><span style={{fontSize:10,opacity:0.8}}>{fCorta(c.f)}{c.f===hoy?" ★":""}</span>
             </button>
           )
         })}
@@ -229,7 +229,7 @@ export function AdminAsistencia({ students, schedule, temas = [], onUpdate, onSa
         const TIPO = { individual: "Individual", pareja: "Dual", grupal: "Grupal" }
         return (
           <div style={{background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:10,padding:"12px 14px",marginBottom:12}}>
-            <div style={{fontSize:11,color:B.textSub,marginBottom:8}}>Cancha de cada turno ({c.f}) · la habitual sale de la agenda, tocá otra si te cambiaron</div>
+            <div style={{fontSize:11,color:B.textSub,marginBottom:8}}>Cancha de cada turno ({fCorta(c.f)}) · la habitual sale de la agenda, tocá otra si te cambiaron</div>
             {turnos.map(h => {
               const cc = canchaDe(schedule, c, h)
               const nombres = (schedule.asign[`${c.diaFull}|${h}`] || []).join(", ")
@@ -267,7 +267,7 @@ export function AdminAsistencia({ students, schedule, temas = [], onUpdate, onSa
       {/* Marcar todos + Ver todos */}
       <div style={{background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:10,padding:"12px 16px",marginBottom:12}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8,marginBottom:8}}>
-          <div style={{fontSize:11,color:B.textSub}}>Marcar todos ({focusDate}) como:</div>
+          <div style={{fontSize:11,color:B.textSub}}>Marcar todos ({fCorta(focusDate)}) como:</div>
           <div style={{display:"flex",gap:6}}>
             <button onClick={()=>setTemasOpen(true)}
               style={{padding:"5px 10px",borderRadius:7,border:`1px solid ${B.border}`,background:"transparent",color:B.textSub,fontSize:11,cursor:"pointer",fontWeight:600}}>
@@ -307,7 +307,7 @@ export function AdminAsistencia({ students, schedule, temas = [], onUpdate, onSa
               {dispCols.map(c => (
                 <th key={c.f} style={{padding:"8px 10px",textAlign:"center",fontSize:10,color:c.f===hoy?B.gold:B.textSub,fontWeight:600,whiteSpace:"nowrap"}}>
                   <div style={{fontSize:10,fontWeight:700}}>{c.dia}</div>
-                  <div style={{fontSize:9,opacity:0.85}}>{c.f}{c.f===hoy?" ★":""}</div>
+                  <div style={{fontSize:9,opacity:0.85}}>{fCorta(c.f)}{c.f===hoy?" ★":""}</div>
                 </th>
               ))}
               <th style={{padding:"10px 10px",textAlign:"center",fontSize:10,color:B.textSub,fontWeight:600}}>%</th>

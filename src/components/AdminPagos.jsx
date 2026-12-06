@@ -1,6 +1,6 @@
 // src/components/AdminPagos.jsx
 import { useState } from "react"
-import { B, MESES, fmt, fmtFull, fmtFechaCorta, avatarColor } from "../constants"
+import { B, MESES, fmt, fmtFull, fmtFechaCorta, avatarColor, anioActual, anioPago, mesPago, aniosConDatos } from "../constants"
 
 const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` }
 const inp = {width:"100%",margin:"4px 0 12px",padding:"10px",background:B.bg,border:`1px solid ${B.border}`,borderRadius:8,color:B.text,fontSize:14,outline:"none"}
@@ -15,13 +15,17 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
   const [fMonto, setFMonto]   = useState("")
   const [fClases, setFClases] = useState("")
   const [fFecha, setFFecha]   = useState(hoyISO())
+  const [anio, setAnio]       = useState(anioActual())   // la grilla muestra un año a la vez
 
+  const anios    = aniosConDatos(students)
   const activos  = students.filter(s => !s.archivado)
-  const conPagos = students.filter(s => (s.pagosDetalle || []).length > 0)
+  const delAnio  = (s) => (s.pagosDetalle || []).filter(p => anioPago(p) === anio)
+  const conPagos = students.filter(s => delAnio(s).length > 0)
                            .sort((a,b) => a.nombre.localeCompare(b.nombre))
-  const cols = MESES.filter(m => students.some(s => (s.pagosDetalle || []).some(p => p.mes === m)))
-  const pagosDe = (s, m) => (s.pagosDetalle || []).filter(p => p.mes === m)
-  const totalDe = (s) => (s.pagosDetalle || []).reduce((a,p) => a + (p.monto||0), 0)
+  // Columnas = meses (0–11) de ese año que tienen algún pago
+  const cols = MESES.map((_, i) => i).filter(i => conPagos.some(s => delAnio(s).some(p => mesPago(p) === i)))
+  const pagosDe = (s, i) => delAnio(s).filter(p => mesPago(p) === i)
+  const totalDe = (s) => delAnio(s).reduce((a,p) => a + (p.monto||0), 0)
 
   const mesNom  = MESES[new Date().getMonth()]
   const anioAct = new Date().getFullYear(), mesAct = new Date().getMonth()+1
@@ -62,12 +66,23 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
         </button>
       </div>
 
+      {anios.length > 1 && (
+        <div style={{display:"flex",gap:6,marginBottom:12,flexWrap:"wrap"}}>
+          {anios.map(a => (
+            <button key={a} onClick={()=>setAnio(a)}
+              style={{padding:"6px 12px",borderRadius:8,border:`1px solid ${anio===a?B.gold:B.border}`,background:anio===a?B.goldBg:B.bgCard,color:anio===a?B.gold:B.textSub,fontSize:12,fontWeight:anio===a?700:400,cursor:"pointer"}}>
+              {a}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div style={{background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:12,overflow:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse"}}>
           <thead>
             <tr style={{borderBottom:`1px solid ${B.border}`}}>
               <th style={{padding:"10px 16px",textAlign:"left",fontSize:10,color:B.textSub,fontWeight:600,textTransform:"uppercase",whiteSpace:"nowrap"}}>Alumno</th>
-              {cols.map(m => <th key={m} style={{padding:"10px 12px",textAlign:"right",fontSize:10,color:B.textSub,fontWeight:600,textTransform:"uppercase",whiteSpace:"nowrap"}}>{m.slice(0,3)}</th>)}
+              {cols.map(m => <th key={m} style={{padding:"10px 12px",textAlign:"right",fontSize:10,color:B.textSub,fontWeight:600,textTransform:"uppercase",whiteSpace:"nowrap"}}>{MESES[m].slice(0,3)}</th>)}
               <th style={{padding:"10px 12px",textAlign:"right",fontSize:10,color:B.textSub,fontWeight:600,textTransform:"uppercase"}}>Total</th>
             </tr>
           </thead>
@@ -105,7 +120,7 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
           </tbody>
           <tfoot>
             <tr style={{borderTop:`1px solid ${B.border}`,background:B.bg}}>
-              <td style={{padding:"10px 16px",fontSize:11,fontWeight:700,color:B.textSub}}>TOTALES</td>
+              <td style={{padding:"10px 16px",fontSize:11,fontWeight:700,color:B.textSub}}>TOTALES {anio}</td>
               {cols.map(m => {
                 const t = conPagos.reduce((a,s) => a + pagosDe(s,m).reduce((b,p)=>b+(p.monto||0),0), 0)
                 return <td key={m} style={{padding:"10px 12px",textAlign:"right",fontSize:11,fontWeight:700,color:B.gold}}>{t?fmt(t):"—"}</td>
@@ -117,7 +132,7 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
           </tfoot>
         </table>
       </div>
-      {conPagos.length===0 && <div style={{fontSize:13,color:B.textMuted,marginTop:14}}>Sin pagos registrados todavía.</div>}
+      {conPagos.length===0 && <div style={{fontSize:13,color:B.textMuted,marginTop:14}}>Sin pagos registrados en {anio}.</div>}
 
       {nuevo && (
         <div onClick={cerrar} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000,padding:20}}>

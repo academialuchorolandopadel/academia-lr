@@ -1,6 +1,9 @@
 // src/components/AdminDatos.jsx
 import { useState } from "react"
-import { B, fmtFull, fmtFechaCorta, MESES, CAP_TIPO } from "../constants"
+import { B, fmtFull, fmtFechaCorta, MESES, CAP_TIPO, anioActual, aniosConDatos, partesFecha, fechaDe, dateKey } from "../constants"
+
+// Se muestra al pie de esta pantalla: sirve para confirmar que cada celu/tablet ya tiene la versión nueva
+const VERSION_APP = "multi-año · dic. 2026"
 
 const hoyTxt = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` }
 
@@ -24,6 +27,8 @@ const descargar = (nombre, contenido, tipo) => {
 export function AdminDatos({ students, schedule, planes, consejos, income }) {
   const fecha = hoyTxt()
   const [repMes, setRepMes] = useState(new Date().getMonth())  // 0-indexado
+  const [repAnio, setRepAnio] = useState(anioActual())
+  const anios = aniosConDatos(students)
 
   const backupCompleto = () => {
     const data = {
@@ -60,7 +65,7 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
     const rows = []
     students.forEach(s => (s.asistencia||[]).forEach(a =>
       rows.push([s.nombre, a.f, a.m])))
-    rows.sort((a,b)=> String(a[0]).localeCompare(String(b[0])))
+    rows.sort((a,b)=> String(a[0]).localeCompare(String(b[0])) || dateKey(a[1]) - dateKey(b[1]))
     descargar(`asistencia-${fecha}.csv`, toCSV(headers, rows), "text/csv")
   }
 
@@ -69,7 +74,7 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
   const JSDAY_A_DIA = Object.fromEntries(Object.entries(DIA_A_JSDAY).map(([k,v]) => [v,k]))
 
   const exportarReporteEconomico = () => {
-    const anio = new Date().getFullYear()   // asistencia hoy no guarda año (asume 2026)
+    const anio = repAnio
     const mesNum = repMes + 1               // 1-12
     const mesLabel = MESES[repMes]
     const diasEnMes = new Date(anio, mesNum, 0).getDate()
@@ -82,13 +87,13 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
       if (py === anio && pm === mesNum) { ingresoCobrado += (p.monto||0); cantPagos++ }
     }))
 
-    // Alumno-clases + días trabajados: asistencia P/I/R en el mes (fecha "DD/MM", sin año)
+    // Alumno-clases + días trabajados: asistencia P/I/R en ese mes y año ("DD/MM/AAAA")
     let alumnoClases = 0
     const diasConClase = new Set()
     students.forEach(s => (s.asistencia||[]).forEach(a => {
       if (!["P","I","R"].includes(a.m)) return
-      const [, mm] = String(a.f).split("/").map(Number)
-      if (mm !== mesNum) return
+      const { m: mm, y: yy } = partesFecha(a.f)
+      if (mm !== mesNum || yy !== anio) return
       alumnoClases++
       diasConClase.add(a.f)
     }))
@@ -109,7 +114,7 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
       const jsDay = new Date(anio, mesNum-1, d).getDay()
       const dia = JSDAY_A_DIA[jsDay]
       if (!dia) continue   // domingo: sin clases
-      const fechaDia = `${String(d).padStart(2,"0")}/${String(mesNum).padStart(2,"0")}`
+      const fechaDia = fechaDe(new Date(anio, mesNum-1, d))
       horasAgenda.forEach(h => {
         const key = `${dia}|${h}`
         if (!tiposAgenda[key]) return   // hora no habilitada ese día
@@ -149,7 +154,7 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
   }
 
   const exportarDetalleClases = () => {
-    const anio = new Date().getFullYear()
+    const anio = repAnio
     const mesNum = repMes + 1
     const mesLabel = MESES[repMes]
     const diasEnMes = new Date(anio, mesNum, 0).getDate()
@@ -164,7 +169,7 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
       const jsDay = new Date(anio, mesNum-1, d).getDay()
       const dia = JSDAY_A_DIA[jsDay]
       if (!dia) continue
-      const fechaDia = `${String(d).padStart(2,"0")}/${String(mesNum).padStart(2,"0")}`
+      const fechaDia = fechaDe(new Date(anio, mesNum-1, d))
       horasAgenda.forEach(h => {
         const key = `${dia}|${h}`
         const tipo = tiposAgenda[key]
@@ -185,13 +190,7 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
         ])
       })
     }
-    filas.sort((a,b) => {
-      const [da,ma] = String(a[0]).split("/").map(Number)
-      const [db,mb] = String(b[0]).split("/").map(Number)
-      if (ma !== mb) return ma - mb
-      if (da !== db) return da - db
-      return String(a[1]).localeCompare(String(b[1]))
-    })
+    filas.sort((a,b) => (dateKey(a[0]) - dateKey(b[0])) || String(a[1]).localeCompare(String(b[1])))
 
     const headers = ["Fecha","Hora","Tipo configurado","Alumnos asignados","Nombres asignados","Alumnos presentes","Nombres presentes","Formato derivado","¿Asignados > capacidad?"]
     descargar(`detalle-clases-${mesLabel.toLowerCase()}-${anio}.csv`, toCSV(headers, filas), "text/csv")
@@ -254,10 +253,16 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
               formato se estiman cruzando la Agenda actual con la asistencia real del mes.
             </div>
           </div>
-          <select value={repMes} onChange={e=>setRepMes(Number(e.target.value))}
-            style={{padding:"8px 10px",background:B.bg,border:`1px solid ${B.border}`,borderRadius:8,color:B.text,fontSize:13,outline:"none"}}>
-            {MESES.map((m,i) => <option key={m} value={i}>{m}</option>)}
-          </select>
+          <div style={{display:"flex",gap:8}}>
+            <select value={repMes} onChange={e=>setRepMes(Number(e.target.value))}
+              style={{flex:1,padding:"8px 10px",background:B.bg,border:`1px solid ${B.border}`,borderRadius:8,color:B.text,fontSize:13,outline:"none"}}>
+              {MESES.map((m,i) => <option key={m} value={i}>{m}</option>)}
+            </select>
+            <select value={repAnio} onChange={e=>setRepAnio(Number(e.target.value))}
+              style={{padding:"8px 10px",background:B.bg,border:`1px solid ${B.border}`,borderRadius:8,color:B.text,fontSize:13,outline:"none"}}>
+              {anios.map(a => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </div>
           <button onClick={exportarReporteEconomico}
             style={{padding:"10px",borderRadius:9,border:"none",background:B.gold,color:B.bgDark,fontSize:13,fontWeight:700,cursor:"pointer"}}>
             ⬇ Descargar reporte económico
@@ -271,6 +276,7 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
 
       <div style={{fontSize:11,color:B.textMuted,marginTop:18,maxWidth:560,lineHeight:1.6}}>
         La copia completa (JSON) es la que sirve para restaurar si pasa algo. Los archivos de Excel son para consultar o llevar tu contabilidad aparte. Los archivos quedan en la carpeta de Descargas de tu dispositivo.
+        <div style={{marginTop:8}}>Versión: {VERSION_APP}</div>
       </div>
     </div>
   )
