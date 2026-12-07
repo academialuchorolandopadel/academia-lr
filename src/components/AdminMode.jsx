@@ -8,7 +8,7 @@ import {
   B, AT, LogoLR, INCOME_DATA, MESES, StatCard,
   DIAS_LABEL, hoyDDMM, dateKey, diaCorto, CAP_TIPO, TIPO_LABEL,
   fmt, fmtFull, fmtFechaCorta, initials, avatarColor, NIVELES, NIVELES_CORTO, progresoTotal, COACHES, HEAD_UID, ingresosMensuales,
-  anioActual, anioPago, aniosConDatos,
+  anioActual, anioPago, aniosConDatos, esParticipante,
   TESTS_DESPLAZ, PROTOCOLO_TESTS, TESTS_ACIERTO, INTENSIDADES, PROTOCOLO_ACIERTO, BOLAS_ACIERTO, pctAcierto, pctAciertoTotal, fmtPct, hoyISO, periodoEval, promedioTiempos, fmtSeg, compararEval, genId,
   GOLPES_CAT, CUANTIFICADORES, CATEGORIAS, PARAMS_EXTRA, ESCALA_EXTRA, MANUAL_CAT, promCat, catGeneral, fmtCat,
 } from "../constants"
@@ -18,6 +18,7 @@ import { AdminDatos } from "./AdminDatos"
 import { AdminCancha } from "./AdminCancha"
 import { AdminAsistencia } from "./AdminAsistencia"
 import { AdminPagos } from "./AdminPagos"
+import { Pretemporadas, resumenPretemp } from "./Pretemporadas"
 import { useBackClose } from "../hooks/useBackClose"
 import { generarPdfEvaluacion, nombreArchivoEval } from "../utils/reporteEvaluacion"
 import { entregarPdf, puedeCompartirArchivos } from "../utils/pdf"
@@ -344,7 +345,11 @@ function Plegable({ titulo, resumen, children }) {
   )
 }
 
-function Ficha({ s, temas = [], onSetHabilidad, onEditar, onArchivar, onBaja, onCerrar, onNuevaEval, onEditarEval, onBorrarEval }) {
+// Colores del historial de pretemporadas en el panel del profe
+const PALETA_PRETEMP = { texto: B.text, sub: B.textSub, muted: B.textMuted, borde: B.border, acento: B.gold, acentoBorde: B.goldBorder, fondo: B.bg }
+
+function Ficha({ s, temas = [], onSetHabilidad, onEditar, onArchivar, onBaja, onCerrar, onNuevaEval, onEditarEval, onBorrarEval, onConvertir }) {
+  const part = esParticipante(s)   // participante de pretemporada: sin paquete ni asistencia
   const disp = s.abonadas - s.realizadas
   const cuenta = (m) => s.asistencia.filter(a => a.m === m).length
   const pagos = s.pagosDetalle || []
@@ -372,36 +377,38 @@ function Ficha({ s, temas = [], onSetHabilidad, onEditar, onArchivar, onBaja, on
         <div style={{width:46,height:46,background:avatarColor(s.nombre),borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,fontWeight:700,color:"#fff"}}>{s.iniciales}</div>
         <div style={{flex:1}}>
           <div style={{fontSize:17,fontWeight:700,color:B.text}}>{s.nombre}</div>
-          <span style={{fontSize:10,fontWeight:600,padding:"2px 8px",borderRadius:20,background:s.estado==="OK"?B.goldBg:B.dangerBg,color:s.estado==="OK"?B.gold:"#f87171",border:`1px solid ${s.estado==="OK"?B.goldBorder:B.dangerBorder}`}}>{s.estado}</span>
+          {part
+            ? <span style={{fontSize:10,fontWeight:600,padding:"2px 8px",borderRadius:20,background:"rgba(96,165,250,.12)",color:"#93b4f5",border:"1px solid rgba(96,165,250,.35)"}}>PARTICIPANTE PRETEMPORADA</span>
+            : <span style={{fontSize:10,fontWeight:600,padding:"2px 8px",borderRadius:20,background:s.estado==="OK"?B.goldBg:B.dangerBg,color:s.estado==="OK"?B.gold:"#f87171",border:`1px solid ${s.estado==="OK"?B.goldBorder:B.dangerBorder}`}}>{s.estado}</span>}
         </div>
         <button onClick={onCerrar} title="Cerrar"
           style={{width:34,height:34,flexShrink:0,borderRadius:"50%",border:`1px solid ${B.border}`,background:"transparent",color:B.textSub,fontSize:15,cursor:"pointer"}}>✕</button>
       </div>
 
-      <div style={{display:"flex",gap:8,marginBottom:14}}>
+      {!part && <div style={{display:"flex",gap:8,marginBottom:14}}>
         {[{n:s.abonadas,l:"Abonadas"},{n:s.realizadas,l:"Realizadas"},{n:disp,l:"Disponibles"}].map(({n,l})=>(
           <div key={l} style={{flex:1,background:B.bg,border:`1px solid ${B.border}`,borderRadius:10,padding:"10px 6px",textAlign:"center"}}>
             <div style={{fontSize:20,fontWeight:700,color:l==="Disponibles"?(disp<=2?"#fbbf24":B.gold):B.text}}>{n}</div>
             <div style={{fontSize:9,color:B.textSub,textTransform:"uppercase",letterSpacing:1,marginTop:2}}>{l}</div>
           </div>
         ))}
-      </div>
+      </div>}
 
       <div style={{background:B.bg,border:`1px solid ${B.border}`,borderRadius:10,padding:"10px 12px",marginBottom:10,fontSize:12,color:B.textSub}}>
-        <div style={{marginBottom:4}}>📋 Plan: <span style={{color:B.text}}>{s.plan}</span></div>
+        {!part && <div style={{marginBottom:4}}>📋 Plan: <span style={{color:B.text}}>{s.plan}</span></div>}
         <div style={{marginBottom:4}}>🔑 PIN: <span style={{color:B.text}}>{s.pin}</span></div>
         {s.email && <div style={{marginBottom:4}}>📧 {s.email}</div>}
         {s.tel && <div>📱 {s.tel}</div>}
       </div>
 
-      <div style={{display:"flex",gap:6,marginBottom:10}}>
+      {!part && <div style={{display:"flex",gap:6,marginBottom:10}}>
         {["P","I","X","R"].map(k=>{const st=AT[k];return(
           <div key={k} style={{flex:1,background:st.bg,border:`1px solid ${st.border}`,borderRadius:8,padding:"8px 4px",textAlign:"center"}}>
             <div style={{fontSize:16,fontWeight:700,color:st.text}}>{cuenta(k)}</div>
             <div style={{fontSize:8,color:st.text,opacity:0.8,textTransform:"uppercase"}}>{st.label}</div>
           </div>
         )})}
-      </div>
+      </div>}
 
       {pagos.length>0 && (
         <Plegable titulo="Paquetes / Pagos"
@@ -420,7 +427,7 @@ function Ficha({ s, temas = [], onSetHabilidad, onEditar, onArchivar, onBaja, on
         </Plegable>
       )}
 
-      <Plegable titulo="Historial de asistencias" resumen={`${s.asistencia.length} registro${s.asistencia.length===1?"":"s"}`}>
+      {!part && <Plegable titulo="Historial de asistencias" resumen={`${s.asistencia.length} registro${s.asistencia.length===1?"":"s"}`}>
         {s.asistencia.length===0 && <div style={{fontSize:12,color:B.textMuted}}>Sin registros aún.</div>}
         <div style={{display:"flex",flexDirection:"column",gap:4,maxHeight:180,overflowY:"auto"}}>
           {[...s.asistencia].reverse().map(({f,m},i)=>{const st=AT[m];return(
@@ -430,9 +437,15 @@ function Ficha({ s, temas = [], onSetHabilidad, onEditar, onArchivar, onBaja, on
             </div>
           )})}
         </div>
-      </Plegable>
+      </Plegable>}
+      {/* Pretemporadas (alumnos y participantes) */}
+      {(s.pretemporadas || []).length > 0 && (
+        <Plegable titulo="Pretemporadas" resumen={resumenPretemp(s.pretemporadas)}>
+          <Pretemporadas lista={s.pretemporadas} c={PALETA_PRETEMP}/>
+        </Plegable>
+      )}
       {/* Evaluaciones trimestrales */}
-      {onNuevaEval && (() => {
+      {onNuevaEval && !part && (() => {
         const evs = [...(s.evaluaciones || [])].sort((a,b) => String(a.fecha||"").localeCompare(String(b.fecha||"")))
         const ult = evs[evs.length-1]
         return (
@@ -515,6 +528,9 @@ function Ficha({ s, temas = [], onSetHabilidad, onEditar, onArchivar, onBaja, on
         )
       })()}
 
+      {part && onConvertir && (
+        <button onClick={onConvertir} style={{width:"100%",marginBottom:8,padding:"11px",borderRadius:9,border:`1px solid ${B.goldBorder}`,background:B.goldBg,color:B.gold,fontSize:14,fontWeight:700,cursor:"pointer"}}>Se hizo alumno · convertir</button>
+      )}
       <button onClick={onEditar} style={{width:"100%",padding:"11px",borderRadius:9,border:"none",background:B.gold,color:B.bgDark,fontSize:14,fontWeight:700,cursor:"pointer"}}>Editar</button>
       <button onClick={onArchivar} style={{width:"100%",marginTop:8,padding:"10px",borderRadius:9,border:`1px solid ${B.border}`,background:B.bgCard,color:B.textSub,fontSize:13,fontWeight:600,cursor:"pointer"}}>{s.archivado ? "Desarchivar (volvió)" : "Archivar (dejó de venir)"}</button>
       <button onClick={onBaja} style={{width:"100%",marginTop:8,padding:"10px",borderRadius:9,border:`1px solid ${B.dangerBorder}`,background:B.dangerBg,color:"#f87171",fontSize:13,fontWeight:600,cursor:"pointer"}}>Dar de baja</button>
@@ -536,13 +552,16 @@ function AdminAlumnos({ students, temas = [], onAdd, onUpdate, onDelete, onSetHa
     if (!s.nombre.toLowerCase().includes(search.toLowerCase())) return false
     if (filter === "Archivados") return s.archivado
     if (s.archivado) return false
+    if (filter === "Participantes") return esParticipante(s)
+    if (esParticipante(s)) return false
     if (filter === "OK")      return s.estado === "OK"
     if (filter === "Vencido") return s.estado === "VENCIDO"
     return true // Vigentes
   }), [students, search, filter])
 
-  const nVig = students.filter(s => !s.archivado).length
+  const nVig = students.filter(s => !s.archivado && !esParticipante(s)).length
   const nArch = students.filter(s => s.archivado).length
+  const nPart = students.filter(s => !s.archivado && esParticipante(s)).length
 
   const sel = students.find(s => s.id === selId) || null
 
@@ -579,6 +598,11 @@ function AdminAlumnos({ students, temas = [], onAdd, onUpdate, onDelete, onSetHa
     }))
     setEditing(false)
   }
+  const convertir = () => {
+    if (sel && window.confirm(`¿${sel.nombre} se hizo alumno? Pasa a la lista de alumnos con su historial de pretemporada. Después cargale el paquete en Pagos.`)) {
+      onUpdate(sel.id, st => ({ ...st, tipo: "alumno", plan: st.plan === "—" ? "8 Clases" : st.plan }))
+    }
+  }
   const archivar = () => {
     if (sel) { onUpdate(sel.id, st => ({ ...st, archivado: !st.archivado })); cerrarTodo() }
   }
@@ -593,7 +617,7 @@ function AdminAlumnos({ students, temas = [], onAdd, onUpdate, onDelete, onSetHa
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18,flexWrap:"wrap",gap:10}}>
         <div>
           <h1 style={{fontSize:22,fontWeight:700,color:B.text,margin:0}}>Alumnos</h1>
-          <p style={{color:B.textSub,fontSize:13,margin:"4px 0 0"}}>{nVig} vigentes · {nArch} archivados · tocá uno para ver su ficha</p>
+          <p style={{color:B.textSub,fontSize:13,margin:"4px 0 0"}}>{nVig} vigentes{nPart ? ` · ${nPart} participantes` : ""} · {nArch} archivados · tocá uno para ver su ficha</p>
         </div>
         <button onClick={()=>{ setAdding(true); setErr("") }}
           style={{padding:"9px 16px",borderRadius:9,border:"none",background:B.gold,color:B.bgDark,fontSize:13,fontWeight:700,cursor:"pointer"}}>
@@ -603,7 +627,7 @@ function AdminAlumnos({ students, temas = [], onAdd, onUpdate, onDelete, onSetHa
       <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap"}}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Buscar..."
           style={{flex:"1 1 150px",padding:"8px 12px",background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:8,color:B.text,fontSize:13,outline:"none"}}/>
-        {["Vigentes","OK","Vencido","Archivados"].map(f => (
+        {["Vigentes","OK","Vencido", ...(nPart ? ["Participantes"] : []), "Archivados"].map(f => (
           <button key={f} onClick={() => setFilter(f)}
             style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${filter===f?B.gold:B.border}`,background:filter===f?B.goldBg:B.bgCard,color:filter===f?B.gold:B.textSub,cursor:"pointer",fontSize:12,fontWeight:filter===f?600:400}}>
             {f}
@@ -648,7 +672,9 @@ function AdminAlumnos({ students, temas = [], onAdd, onUpdate, onDelete, onSetHa
                     </div>
                   </td>
                   <td style={{padding:"10px 12px"}}>
-                    <span style={{fontSize:10,fontWeight:600,padding:"2px 8px",borderRadius:20,background:s.estado==="OK"?B.goldBg:B.dangerBg,color:s.estado==="OK"?B.gold:"#f87171",border:`1px solid ${s.estado==="OK"?B.goldBorder:B.dangerBorder}`}}>{s.estado}</span>
+                    {esParticipante(s)
+                      ? <span style={{fontSize:10,fontWeight:600,padding:"2px 8px",borderRadius:20,background:"rgba(96,165,250,.12)",color:"#93b4f5",border:"1px solid rgba(96,165,250,.35)"}}>PRETEMP.</span>
+                      : <span style={{fontSize:10,fontWeight:600,padding:"2px 8px",borderRadius:20,background:s.estado==="OK"?B.goldBg:B.dangerBg,color:s.estado==="OK"?B.gold:"#f87171",border:`1px solid ${s.estado==="OK"?B.goldBorder:B.dangerBorder}`}}>{s.estado}</span>}
                   </td>
                   <td style={{padding:"10px 12px",fontSize:12,color:B.text}}>{s.abonadas}</td>
                   <td style={{padding:"10px 12px",fontSize:12,color:B.text}}>{s.realizadas}</td>
@@ -683,7 +709,7 @@ function AdminAlumnos({ students, temas = [], onAdd, onUpdate, onDelete, onSetHa
                 onGuardar={guardarEval} onCancelar={()=>setEvalEdit(null)}/>
             )}
             {sel && !editing && !evalEdit && (
-              <Ficha s={sel} temas={temas} onSetHabilidad={onSetHabilidad} onEditar={()=>setEditing(true)} onArchivar={archivar} onBaja={darDeBaja} onCerrar={cerrarTodo}
+              <Ficha s={sel} temas={temas} onSetHabilidad={onSetHabilidad} onEditar={()=>setEditing(true)} onArchivar={archivar} onBaja={darDeBaja} onCerrar={cerrarTodo} onConvertir={convertir}
                 onNuevaEval={onSaveEvaluaciones ? ()=>setEvalEdit("nueva") : null} onEditarEval={(ev)=>setEvalEdit(ev)} onBorrarEval={borrarEval}/>
             )}
           </div>
@@ -1150,7 +1176,7 @@ function AdminTopNav({ coach, active, onNav, onLogout }) {
 }
 
 // ─── AdminMode (componente exportado) ─────────────────────────────────────────
-export function AdminMode({ coach, students, schedules, planes, consejos, temas, onUpdate, onAddStudent, onDeleteStudent, onSaveSchedule, onSavePlanes, onSaveConsejos, onSaveTemas, onSetHabilidad, onSaveEvaluaciones, canchaRate, onSaveCanchaRate, onAddPayment, onUpdatePayment, onRemovePayment, onLogout }) {
+export function AdminMode({ coach, students, schedules, planes, consejos, temas, onUpdate, onAddStudent, onDeleteStudent, onSaveSchedule, onSavePlanes, onSaveConsejos, onSaveTemas, onSetHabilidad, onSaveEvaluaciones, onImportarPretemporada, canchaRate, onSaveCanchaRate, onAddPayment, onUpdatePayment, onRemovePayment, onLogout }) {
   const [view, setView] = useState("dashboard")
   // Arranca siempre viendo lo tuyo (head coach). "Todos" o Lautaro se eligen desde el selector.
   const [verProfe, setVerProfe] = useState(HEAD_UID)
@@ -1165,6 +1191,9 @@ export function AdminMode({ coach, students, schedules, planes, consejos, temas,
     if (!esHead) return d === coach?.uid
     return verProfe === "todos" ? true : d === verProfe
   })
+  // Pantallas de clases (dashboard, asistencia, pagos, agenda, cancha, ingresos): sin los
+  // participantes de pretemporada, que no tienen paquete. En Alumnos y Datos aparecen todos.
+  const clases = visibles.filter(s => !esParticipante(s))
   const duenoNuevo = !esHead ? coach?.uid : (verProfe !== "todos" ? verProfe : coach?.uid)
   const addConDueno = (data) => onAddStudent({ ...data, dueno: duenoNuevo })
   const duenoNombre = (uid) => (COACHES[uid] && COACHES[uid].nombre) || "—"
@@ -1181,7 +1210,7 @@ export function AdminMode({ coach, students, schedules, planes, consejos, temas,
   }
   // Ingresos: automáticos desde los pagos de los alumnos visibles + historial fijo (solo para el head)
   const conSeed   = esHead && (verProfe === "todos" || verProfe === HEAD_UID)
-  const incomeAuto = ingresosMensuales(visibles, anioActual(), conSeed)   // año en curso (dashboard y backup)
+  const incomeAuto = ingresosMensuales(clases, anioActual(), conSeed)   // año en curso (dashboard y backup)
 
   const barraProfes = esHead ? (
     <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 24px",background:B.goldBg,borderBottom:`1px solid ${B.goldBorder}`,flexWrap:"wrap"}}>
@@ -1201,16 +1230,16 @@ export function AdminMode({ coach, students, schedules, planes, consejos, temas,
   const renderView = () => (
     <>
       {barraProfes}
-      {view==="dashboard"  && <AdminDashboard  students={visibles} income={incomeAuto}/>}
+      {view==="dashboard"  && <AdminDashboard  students={clases} income={incomeAuto}/>}
       {view==="alumnos"    && <AdminAlumnos    students={visibles} temas={temas} onAdd={addConDueno} onUpdate={onUpdate} onDelete={onDeleteStudent} onSetHabilidad={onSetHabilidad} onSaveEvaluaciones={onSaveEvaluaciones} planNames={planNames} showDueno={esHead && verProfe==="todos"} duenoNombre={duenoNombre}/>}
-      {view==="asistencia" && <AdminAsistencia students={visibles} schedule={activeSchedule} temas={temas} onUpdate={onUpdate} onSaveTemas={onSaveTemas} onSetHabilidad={onSetHabilidad} numCanchas={numCanchas} onSetCanchaDia={setCanchaDia}/>}
-      {view==="pagos"      && <AdminPagos      students={visibles} onAddPayment={onAddPayment} onUpdatePayment={onUpdatePayment} onRemovePayment={onRemovePayment}/>}
-      {view==="agenda"     && <AdminAgenda     schedule={activeSchedule} students={visibles} onSave={guardarAgenda} numCanchas={numCanchas}/>}
-      {view==="cancha"     && <AdminCancha     students={visibles} schedule={activeSchedule} profeUid={activeAgendaUid} profeNombre={duenoNombre(activeAgendaUid)} rate={canchaRate} onSaveRate={onSaveCanchaRate} numCanchas={numCanchas} onSetCanchaDia={setCanchaDia}/>}
-      {view==="ingresos"   && <AdminIngresos   students={visibles} conSeed={conSeed}/>}
+      {view==="asistencia" && <AdminAsistencia students={clases} schedule={activeSchedule} temas={temas} onUpdate={onUpdate} onSaveTemas={onSaveTemas} onSetHabilidad={onSetHabilidad} numCanchas={numCanchas} onSetCanchaDia={setCanchaDia}/>}
+      {view==="pagos"      && <AdminPagos      students={clases} onAddPayment={onAddPayment} onUpdatePayment={onUpdatePayment} onRemovePayment={onRemovePayment}/>}
+      {view==="agenda"     && <AdminAgenda     schedule={activeSchedule} students={clases} onSave={guardarAgenda} numCanchas={numCanchas}/>}
+      {view==="cancha"     && <AdminCancha     students={clases} schedule={activeSchedule} profeUid={activeAgendaUid} profeNombre={duenoNombre(activeAgendaUid)} rate={canchaRate} onSaveRate={onSaveCanchaRate} numCanchas={numCanchas} onSetCanchaDia={setCanchaDia}/>}
+      {view==="ingresos"   && <AdminIngresos   students={clases} conSeed={conSeed}/>}
       {view==="planes"     && <AdminPlanes     planes={planes} onSave={onSavePlanes}/>}
       {view==="consejos"   && <AdminConsejos   consejos={consejos} onSave={onSaveConsejos}/>}
-      {view==="datos"      && <AdminDatos      students={visibles} schedule={activeSchedule} planes={planes} consejos={consejos} income={incomeAuto}/>}
+      {view==="datos"      && <AdminDatos      students={visibles} schedule={activeSchedule} planes={planes} consejos={consejos} income={incomeAuto} onImportarPretemporada={esHead ? onImportarPretemporada : null}/>}
     </>
   )
 

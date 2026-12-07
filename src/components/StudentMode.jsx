@@ -1,9 +1,13 @@
 // src/components/StudentMode.jsx
 import { useState, useEffect } from "react"
-import { B, LR, AT, NOTE_STYLE, fmtFull, fmtFechaCorta, getNotifications, LogoLR, DIAS_LABEL, CAP_TIPO, TIPO_LABEL, NIVELES, NIVELES_CORTO, progresoTotal, periodoEval, fmtSeg, compararEval, fmtPct } from "../constants"
+import { B, LR, AT, NOTE_STYLE, fmtFull, fmtFechaCorta, getNotifications, LogoLR, DIAS_LABEL, CAP_TIPO, TIPO_LABEL, NIVELES, NIVELES_CORTO, progresoTotal, periodoEval, fmtSeg, compararEval, fmtPct, esParticipante } from "../constants"
+import { Pretemporadas } from "./Pretemporadas"
 
 export function StudentMode({ student, onLogout, consejos = [], schedule = {}, temas = [], onLoadNotas, onAddNota, onDeleteNota }) {
-  const [tab, setTab] = useState("cuenta")
+  // Participante de pretemporada (no alumno): su portal es solo su historial de pretemporadas
+  const part = esParticipante(student)
+  const hayPretemp = (student.pretemporadas || []).length > 0
+  const [tab, setTab] = useState(part ? "pretemp" : "cuenta")
 
   const notes      = getNotifications(student)
   const badgeCount = notes.filter(n => n.type==="danger" || n.type==="warning").length
@@ -60,11 +64,13 @@ export function StudentMode({ student, onLogout, consejos = [], schedule = {}, t
     return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`
   }
 
-  const TABS = [
+  const TAB_PRETEMP = { id:"pretemp", label:"Pretemporada", icon:"💪" }
+  const TABS = part ? [TAB_PRETEMP] : [
     { id:"cuenta",     label:"Mi Cuenta",  icon:"◈" },
     { id:"avisos",     label:"Avisos",     icon:"🔔", badge:badgeCount },
     { id:"asistencia", label:"Asistencia", icon:"◉" },
     { id:"progreso",   label:"Mi progreso",icon:"🏆" },
+    ...(hayPretemp ? [TAB_PRETEMP] : []),
     { id:"pagos",      label:"Pagos",      icon:"◇" },
     { id:"horarios",   label:"Horarios",   icon:"📅" },
     { id:"consejos",   label:"Consejos",   icon:"💡" },
@@ -85,9 +91,9 @@ export function StudentMode({ student, onLogout, consejos = [], schedule = {}, t
             </div>
           </div>
           <div style={{display:"flex",alignItems:"center",gap:8}}>
-            <span style={{padding:"3px 10px",borderRadius:20,fontSize:10,fontWeight:700,textTransform:"uppercase",background:student.estado==="OK"?LR.bronceBg:B.dangerBg,color:student.estado==="OK"?LR.crema:"#f87171",border:`1px solid ${student.estado==="OK"?LR.bronceBorder:B.dangerBorder}`}}>
+            {!part && <span style={{padding:"3px 10px",borderRadius:20,fontSize:10,fontWeight:700,textTransform:"uppercase",background:student.estado==="OK"?LR.bronceBg:B.dangerBg,color:student.estado==="OK"?LR.crema:"#f87171",border:`1px solid ${student.estado==="OK"?LR.bronceBorder:B.dangerBorder}`}}>
               {student.estado}
-            </span>
+            </span>}
             <button onClick={onLogout}
               style={{background:"transparent",border:`1px solid ${LR.border}`,borderRadius:8,color:LR.textSub,fontSize:12,padding:"5px 10px",cursor:"pointer"}}>
               Salir
@@ -452,6 +458,15 @@ export function StudentMode({ student, onLogout, consejos = [], schedule = {}, t
             </div>
           )
         })()}
+
+        {/* Tab: Pretemporada (participantes y alumnos que la hicieron) */}
+        {tab==="pretemp" && (
+          <div style={{marginBottom:18}}>
+            <div style={{fontSize:11,color:LR.textSub,textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>Mis pretemporadas</div>
+            <Pretemporadas lista={student.pretemporadas || []}
+              c={{ texto: LR.text, sub: LR.textSub, muted: LR.textMuted, borde: LR.border, acento: LR.crema, acentoBorde: LR.bronceBorder, fondo: LR.card }}/>
+          </div>
+        )}
 
         {tab==="consejos" && (
           <div style={{display:"flex",flexDirection:"column",gap:10}}>

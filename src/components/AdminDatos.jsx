@@ -1,9 +1,10 @@
 // src/components/AdminDatos.jsx
 import { useState } from "react"
 import { B, fmtFull, fmtFechaCorta, MESES, CAP_TIPO, anioActual, aniosConDatos, partesFecha, fechaDe, dateKey } from "../constants"
+import { ImportarPretemporada } from "./ImportarPretemporada"
 
 // Se muestra al pie de esta pantalla: sirve para confirmar que cada celu/tablet ya tiene la versión nueva
-const VERSION_APP = "multi-año · dic. 2026"
+const VERSION_APP = "pretemporadas · dic. 2026"
 
 const hoyTxt = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` }
 
@@ -24,7 +25,7 @@ const descargar = (nombre, contenido, tipo) => {
   } catch (e) { alert("No se pudo descargar el archivo.") }
 }
 
-export function AdminDatos({ students, schedule, planes, consejos, income }) {
+export function AdminDatos({ students, schedule, planes, consejos, income, onImportarPretemporada }) {
   const fecha = hoyTxt()
   const [repMes, setRepMes] = useState(new Date().getMonth())  // 0-indexado
   const [repAnio, setRepAnio] = useState(anioActual())
@@ -272,6 +273,8 @@ export function AdminDatos({ students, schedule, planes, consejos, income }) {
             ⬇ Descargar detalle de clases (diagnóstico)
           </button>
         </div>
+
+        {onImportarPretemporada && <ImportarPretemporada students={students} onImportar={onImportarPretemporada}/>}
       </div>
 
       <div style={{fontSize:11,color:B.textMuted,marginTop:18,maxWidth:560,lineHeight:1.6}}>
