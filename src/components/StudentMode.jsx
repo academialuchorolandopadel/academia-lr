@@ -251,7 +251,7 @@ export function StudentMode({ student, onLogout, consejos = [], schedule = {}, t
                         <div style={{width:34,height:34,borderRadius:9,background:LR.bronceBg,border:`1px solid ${LR.bronceBorder}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>📅</div>
                         <div>
                           <div style={{fontSize:13,color:LR.text,fontWeight:600}}>{fmtFechaCorta(p.fecha)}</div>
-                          <div style={{fontSize:11,color:LR.crema}}>{p.clases!=null?`${p.clases} clase${p.clases===1?"":"s"} pagadas`:"PAGADO"}</div>
+                          <div style={{fontSize:11,color:LR.crema}}>{p.concepto==="pretemporada"?"Pretemporada":p.clases!=null?`${p.clases} clase${p.clases===1?"":"s"} pagadas`:"PAGADO"}</div>
                         </div>
                       </div>
                       <div style={{fontSize:14,fontWeight:700,color:LR.crema}}>{fmtFull(p.monto)}</div>

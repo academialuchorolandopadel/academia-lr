@@ -434,7 +434,7 @@ function Ficha({ s, temas = [], onSetHabilidad, onEditar, onArchivar, onBaja, on
                 <span style={{color:B.gold,fontWeight:700}}>{fmtFull(pg.monto)}</span>
               </div>
               <div style={{fontSize:11,color:B.textSub,marginTop:2}}>
-                {pg.clases!=null ? `${pg.clases} clase${pg.clases===1?"":"s"}` : "clases no especificadas"}{pg.mes?` · ${pg.mes} ${anioPago(pg)}`:""}
+                {pg.concepto==="pretemporada" ? "Pretemporada" : pg.clases!=null ? `${pg.clases} clase${pg.clases===1?"":"s"}` : "clases no especificadas"}{pg.mes?` · ${pg.mes} ${anioPago(pg)}`:""}
               </div>
             </div>
           ))}
@@ -975,6 +975,7 @@ function AdminIngresos({ students, conSeed }) {
   const totalAnual  = income.reduce((a,m) => a+m.total, 0)
   const totalProfe  = income.reduce((a,m) => a+m.profe, 0)
   const totalCancha = income.reduce((a,m) => a+m.cancha, 0)
+  const totalPretemp = income.reduce((a,m) => a+(m.pretemp||0), 0)
   const pct = (v) => totalAnual ? Math.round(v/totalAnual*100) : 0
   return (
     <div style={{padding:24}}>
@@ -996,7 +997,8 @@ function AdminIngresos({ students, conSeed }) {
       )}
       <div style={{display:"flex",gap:12,marginBottom:18,flexWrap:"wrap"}}>
         <StatCard label={`Total ${anio}`} value={fmt(totalAnual)} sub="acumulado"        icon="💰"/>
-        <StatCard label="Profe"      value={fmt(totalProfe)}      sub={`${pct(totalProfe)}%`}  icon="🎾"/>
+        <StatCard label="Clases"     value={fmt(totalProfe)}      sub={`${pct(totalProfe)}%`}  icon="🎾"/>
+        {totalPretemp > 0 && <StatCard label="Pretemporada" value={fmt(totalPretemp)} sub={`${pct(totalPretemp)}%`} icon="💪" color="#93b4f5"/>}
         <StatCard label="Cancha"     value={fmt(totalCancha)}     sub={`${pct(totalCancha)}%`} icon="🏟️" color="#60a5fa"/>
         <StatCard label="Ahorro 5%"  value={fmt(totalAnual*0.05)} sub="objetivo"         icon="🐖" color="#fbbf24"/>
       </div>
@@ -1006,10 +1008,11 @@ function AdminIngresos({ students, conSeed }) {
             <CartesianGrid strokeDasharray="3 3" stroke={B.border}/>
             <XAxis dataKey="mes" tick={{fill:B.textSub,fontSize:11}} axisLine={false} tickLine={false}/>
             <YAxis tickFormatter={v => fmt(v)} tick={{fill:B.textSub,fontSize:9}} axisLine={false} tickLine={false}/>
-            <Tooltip formatter={(v,n) => [fmtFull(v), n==="profe"?"Profe":"Cancha"]}
+            <Tooltip formatter={(v,n) => [fmtFull(v), n==="profe"?"Clases":n==="pretemp"?"Pretemporada":"Cancha"]}
               contentStyle={{background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:8,color:B.text}}/>
             <Bar dataKey="profe"  fill={B.gold}  radius={[4,4,0,0]} name="profe"/>
             <Bar dataKey="cancha" fill="#3b82f6" radius={[4,4,0,0]} name="cancha"/>
+            {totalPretemp > 0 && <Bar dataKey="pretemp" fill="#93b4f5" radius={[4,4,0,0]} name="pretemp"/>}
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -1224,7 +1227,7 @@ export function AdminMode({ coach, students, schedules, planes, consejos, temas,
   }
   // Ingresos: automáticos desde los pagos de los alumnos visibles + historial fijo (solo para el head)
   const conSeed   = esHead && (verProfe === "todos" || verProfe === HEAD_UID)
-  const incomeAuto = ingresosMensuales(clases, anioActual(), conSeed)   // año en curso (dashboard y backup)
+  const incomeAuto = ingresosMensuales(visibles, anioActual(), conSeed)   // año en curso, con la pretemporada de participantes (dashboard y backup)
 
   const barraProfes = esHead ? (
     <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 24px",background:B.goldBg,borderBottom:`1px solid ${B.goldBorder}`,flexWrap:"wrap"}}>
@@ -1247,10 +1250,10 @@ export function AdminMode({ coach, students, schedules, planes, consejos, temas,
       {view==="dashboard"  && <AdminDashboard  students={clases} income={incomeAuto}/>}
       {view==="alumnos"    && <AdminAlumnos    students={visibles} temas={temas} onAdd={addConDueno} onUpdate={onUpdate} onDelete={onDeleteStudent} onSetHabilidad={onSetHabilidad} onSaveEvaluaciones={onSaveEvaluaciones} planNames={planNames} showDueno={esHead && verProfe==="todos"} duenoNombre={duenoNombre}/>}
       {view==="asistencia" && <AdminAsistencia students={clases} schedule={activeSchedule} temas={temas} onUpdate={onUpdate} onSaveTemas={onSaveTemas} onSetHabilidad={onSetHabilidad} numCanchas={numCanchas} onSetCanchaDia={setCanchaDia}/>}
-      {view==="pagos"      && <AdminPagos      students={clases} onAddPayment={onAddPayment} onUpdatePayment={onUpdatePayment} onRemovePayment={onRemovePayment}/>}
+      {view==="pagos"      && <AdminPagos      students={visibles} onAddPayment={onAddPayment} onUpdatePayment={onUpdatePayment} onRemovePayment={onRemovePayment}/>}
       {view==="agenda"     && <AdminAgenda     schedule={activeSchedule} students={clases} onSave={guardarAgenda} numCanchas={numCanchas}/>}
       {view==="cancha"     && <AdminCancha     students={clases} schedule={activeSchedule} profeUid={activeAgendaUid} profeNombre={duenoNombre(activeAgendaUid)} rate={canchaRate} onSaveRate={onSaveCanchaRate} numCanchas={numCanchas} onSetCanchaDia={setCanchaDia}/>}
-      {view==="ingresos"   && <AdminIngresos   students={clases} conSeed={conSeed}/>}
+      {view==="ingresos"   && <AdminIngresos   students={visibles} conSeed={conSeed}/>}
       {view==="planes"     && <AdminPlanes     planes={planes} onSave={onSavePlanes}/>}
       {view==="consejos"   && <AdminConsejos   consejos={consejos} onSave={onSaveConsejos}/>}
       {view==="datos"      && <AdminDatos      students={visibles} schedule={activeSchedule} planes={planes} consejos={consejos} income={incomeAuto} onImportarPretemporada={esHead ? onImportarPretemporada : null}/>}
