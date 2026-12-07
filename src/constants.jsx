@@ -269,15 +269,39 @@ export const dateKey = (f) => {
   return y * 10000 + m * 100 + d
 }
 
+// ─── Paquetes ─────────────────────────────────────────────────────────────────
+// Consumen clase del paquete: P (presente), I (faltó sin avisar), R (recuperada). X no.
+export const consumeClase = (m) => m === "P" || m === "I" || m === "R"
+
+// Situación del paquete en la clase de una fecha ("DD/MM/AAAA"), para avisarle al alumno ese día.
+//   { tipo:"ultima" }          → la clase de esa fecha es la última que tiene paga
+//   { tipo:"sinClases", debe } → ya no le quedaban clases; debe = clases sin pagar contando la de ese día si ya está marcada
+//   null                        → todo bien
+export const paqueteEnFecha = (s, f) => {
+  const k = dateKey(f)
+  const asis = s.asistencia || []
+  const antes = asis.filter(a => consumeClase(a.m) && dateKey(a.f) < k).length
+  const quedaban = (Number(s.abonadas) || 0) - antes
+  if (quedaban === 1) return { tipo: "ultima" }
+  if (quedaban <= 0) {
+    const hoy = asis.some(a => a.f === f && consumeClase(a.m)) ? 1 : 0
+    return { tipo: "sinClases", debe: hoy - quedaban }
+  }
+  return null
+}
+
 export const getNotifications = (s) => {
   const notes = []
   const disp  = s.abonadas - s.realizadas
   const recup = s.asistencia.filter(a => a.m === "X").length
   const ausen = s.asistencia.filter(a => a.m === "I").length
 
-  if (s.estado === "VENCIDO")
-    notes.push({ type:"danger",  icon:"🚨", title:"Paquete vencido",
-      body:"Tu paquete se agotó. Hablá con el profe para renovar." })
+  if (disp < 0)
+    notes.push({ type:"danger",  icon:"🚨", title:"Clases sin abonar",
+      body:`Tomaste ${-disp} clase${disp<-1?"s":""} sin paquete. Hablá con el profe para renovar.` })
+  else if (s.estado === "VENCIDO")
+    notes.push({ type:"danger",  icon:"🚨", title:"Paquete terminado",
+      body:"Usaste todas las clases de tu paquete. Hablá con el profe para renovar." })
   else if (disp <= 2 && disp > 0)
     notes.push({ type:"warning", icon:"⚠️", title:"Paquete por vencer",
       body:`Solo te quedan ${disp} clase${disp>1?"s":""} disponible${disp>1?"s":""}. ¡Renová pronto!` })
