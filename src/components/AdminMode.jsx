@@ -8,6 +8,7 @@ import {
   B, AT, LogoLR, INCOME_DATA, MESES, StatCard,
   DIAS_LABEL, hoyDDMM, dateKey, diaCorto, CAP_TIPO, TIPO_LABEL,
   fmt, fmtFull, fmtFechaCorta, initials, avatarColor, NIVELES, NIVELES_CORTO, progresoTotal, COACHES, HEAD_UID, ingresosMensuales,
+  anioActual, anioPago, aniosConDatos,
   TESTS_DESPLAZ, PROTOCOLO_TESTS, hoyISO, periodoEval, promedioTiempos, fmtSeg, compararEval, genId,
   GOLPES_CAT, CUANTIFICADORES, CATEGORIAS, PARAMS_EXTRA, ESCALA_EXTRA, MANUAL_CAT, promCat, catGeneral, fmtCat,
 } from "../constants"
@@ -368,7 +369,7 @@ function Ficha({ s, temas = [], onSetHabilidad, onEditar, onArchivar, onBaja, on
                 <span style={{color:B.gold,fontWeight:700}}>{fmtFull(pg.monto)}</span>
               </div>
               <div style={{fontSize:11,color:B.textSub,marginTop:2}}>
-                {pg.clases!=null ? `${pg.clases} clase${pg.clases===1?"":"s"}` : "clases no especificadas"}{pg.mes?` · ${pg.mes}`:""}
+                {pg.clases!=null ? `${pg.clases} clase${pg.clases===1?"":"s"}` : "clases no especificadas"}{pg.mes?` · ${pg.mes} ${anioPago(pg)}`:""}
               </div>
             </div>
           ))}
@@ -882,18 +883,35 @@ function AdminAgenda({ schedule, students, onSave, numCanchas = 6 }) {
 }
 
 // ─── Ingresos ─────────────────────────────────────────────────────────────────
-function AdminIngresos({ income }) {
+// Cada año arranca en cero; los anteriores quedan para consultar con el selector.
+function AdminIngresos({ students, conSeed }) {
+  const [anio, setAnio] = useState(anioActual())
+  const anios  = aniosConDatos(students)
+  const income = ingresosMensuales(students, anio, conSeed)
   const totalAnual  = income.reduce((a,m) => a+m.total, 0)
   const totalProfe  = income.reduce((a,m) => a+m.profe, 0)
   const totalCancha = income.reduce((a,m) => a+m.cancha, 0)
   const pct = (v) => totalAnual ? Math.round(v/totalAnual*100) : 0
   return (
     <div style={{padding:24}}>
-      <div style={{marginBottom:16}}>
+      <div style={{marginBottom:16,display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
         <h1 style={{fontSize:22,fontWeight:700,color:B.text,margin:0}}>Ingresos</h1>
+        {anios.length > 1 && (
+          <div style={{display:"flex",gap:6}}>
+            {anios.map(a => (
+              <button key={a} onClick={()=>setAnio(a)}
+                style={{padding:"6px 12px",borderRadius:8,border:`1px solid ${anio===a?B.gold:B.border}`,background:anio===a?B.goldBg:B.bgCard,color:anio===a?B.gold:B.textSub,fontSize:12,fontWeight:anio===a?700:400,cursor:"pointer"}}>
+                {a}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+      {income.length === 0 && (
+        <div style={{fontSize:13,color:B.textMuted,marginBottom:14}}>Todavía no hay pagos registrados en {anio}.</div>
+      )}
       <div style={{display:"flex",gap:12,marginBottom:18,flexWrap:"wrap"}}>
-        <StatCard label="Total 2026" value={fmt(totalAnual)}      sub="acumulado"        icon="💰"/>
+        <StatCard label={`Total ${anio}`} value={fmt(totalAnual)} sub="acumulado"        icon="💰"/>
         <StatCard label="Profe"      value={fmt(totalProfe)}      sub={`${pct(totalProfe)}%`}  icon="🎾"/>
         <StatCard label="Cancha"     value={fmt(totalCancha)}     sub={`${pct(totalCancha)}%`} icon="🏟️" color="#60a5fa"/>
         <StatCard label="Ahorro 5%"  value={fmt(totalAnual*0.05)} sub="objetivo"         icon="🐖" color="#fbbf24"/>
@@ -1119,7 +1137,7 @@ export function AdminMode({ coach, students, schedules, planes, consejos, temas,
   }
   // Ingresos: automáticos desde los pagos de los alumnos visibles + historial fijo (solo para el head)
   const conSeed   = esHead && (verProfe === "todos" || verProfe === HEAD_UID)
-  const incomeAuto = ingresosMensuales(visibles, new Date().getFullYear(), conSeed)
+  const incomeAuto = ingresosMensuales(visibles, anioActual(), conSeed)   // año en curso (dashboard y backup)
 
   const barraProfes = esHead ? (
     <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 24px",background:B.goldBg,borderBottom:`1px solid ${B.goldBorder}`,flexWrap:"wrap"}}>
@@ -1145,7 +1163,7 @@ export function AdminMode({ coach, students, schedules, planes, consejos, temas,
       {view==="pagos"      && <AdminPagos      students={visibles} onAddPayment={onAddPayment} onUpdatePayment={onUpdatePayment} onRemovePayment={onRemovePayment}/>}
       {view==="agenda"     && <AdminAgenda     schedule={activeSchedule} students={visibles} onSave={guardarAgenda} numCanchas={numCanchas}/>}
       {view==="cancha"     && <AdminCancha     students={visibles} schedule={activeSchedule} profeUid={activeAgendaUid} profeNombre={duenoNombre(activeAgendaUid)} rate={canchaRate} onSaveRate={onSaveCanchaRate} numCanchas={numCanchas} onSetCanchaDia={setCanchaDia}/>}
-      {view==="ingresos"   && <AdminIngresos   income={incomeAuto}/>}
+      {view==="ingresos"   && <AdminIngresos   students={visibles} conSeed={conSeed}/>}
       {view==="planes"     && <AdminPlanes     planes={planes} onSave={onSavePlanes}/>}
       {view==="consejos"   && <AdminConsejos   consejos={consejos} onSave={onSaveConsejos}/>}
       {view==="datos"      && <AdminDatos      students={visibles} schedule={activeSchedule} planes={planes} consejos={consejos} income={incomeAuto}/>}

@@ -43,7 +43,7 @@ export function diasDeSemana(offset = 0, hoy = new Date()) {
   const lunes = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + (dow === 0 ? -6 : 1 - dow) + offset * 7)
   return DIAS.map((diaFull, i) => {
     const d = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + i)
-    return { f: ddmm(d), dia: CORTOS[i], diaFull, date: d, iso: isoDe(d) }
+    return { f: ddmmyyyy(d), dia: CORTOS[i], diaFull, date: d, iso: isoDe(d) }
   })
 }
 
@@ -53,15 +53,20 @@ export function diasDelMes(ref = new Date()) {
   const d = new Date(ref.getFullYear(), ref.getMonth(), 1)
   while (d.getMonth() === ref.getMonth()) {
     const dow = d.getDay()
-    if (dow !== 0) out.push({ f: ddmm(d), dia: CORTOS[dow - 1], diaFull: DIAS[dow - 1], date: new Date(d), iso: isoDe(d) })
+    if (dow !== 0) out.push({ f: ddmmyyyy(d), dia: CORTOS[dow - 1], diaFull: DIAS[dow - 1], date: new Date(d), iso: isoDe(d) })
     d.setDate(d.getDate() + 1)
   }
   return out
 }
 
 // ─── Cálculo ──────────────────────────────────────────────────────────────────
-// resoluciones: { "<idAlumno>|<dd/mm>": { hora, tipo } | { excluir: true } }
-// para los casos que la agenda no resuelve sola.
+// resoluciones: { "<idAlumno>|<dd/mm/aaaa>": { hora, tipo } | { excluir: true } }
+// para los casos que la agenda no resuelve sola. Las guardadas en 2026 antes del
+// cambio usan "<idAlumno>|<dd/mm>" y se siguen leyendo, solo para fechas de 2026.
+export const claveVieja = (clave) => {
+  const [id, f] = String(clave).split("|")
+  return String(f || "").endsWith("/2026") ? `${id}|${f.slice(0, 5)}` : null
+}
 export function calcularCancha({ students = [], schedule = {}, dias = [], tarifas = TARIFAS_DEFAULT, resoluciones = {} }) {
   const horas  = [...(schedule.horas || [])].sort((a, b) => toMin(a) - toMin(b))
   const asign  = schedule.asign || {}
@@ -75,7 +80,7 @@ export function calcularCancha({ students = [], schedule = {}, dias = [], tarifa
       const rec = (s.asistencia || []).find(a => a.f === c.f)
       if (!rec || !MARCAS_COBRABLES.includes(rec.m)) continue
       const clave = `${s.id}|${c.f}`
-      const r = resoluciones[clave]
+      const r = resoluciones[clave] || resoluciones[claveVieja(clave)]
       if (r && r.excluir) { excluidos++; continue }
       const suyos = horas.filter(h => (asign[`${c.diaFull}|${h}`] || []).includes(s.nombre))
       let hora = null, tipo = null
@@ -214,7 +219,7 @@ export function armarPdfCancha(datos, logo = null) {
     if (y + 20 > LIMITE) { y = nuevaPagina(); y = encabezadoTabla(y) }
     if (i % 2 === 1) rect(ops, M, y, anchoUtil, 20, CLARO)
     const b = y + 13.5, o = { size: 9.5 }
-    txt(ops, col.fecha, b, l.dia.f, o)
+    txt(ops, col.fecha, b, l.dia.f.slice(0, 5), o)
     txt(ops, col.dia, b, l.dia.diaFull, o)
     txt(ops, col.hora, b, l.hora, o)
     txt(ops, col.cancha, b, l.cancha || "—", { ...o, bold: !!l.cancha, align: "center", color: l.cancha ? NAVY : GRIS })

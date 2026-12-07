@@ -3,7 +3,7 @@ import { useState } from "react"
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts"
-import { B, AT, StatCard, MESES, fmt, fmtFull, diaCorto, avatarColor } from "../constants"
+import { B, AT, StatCard, MESES, fmt, fmtFull, diaCorto, avatarColor, anioActual, anioDe, partesFecha, dateKey, anioPago, mesPago } from "../constants"
 
 const DIAS = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"]
 
@@ -25,36 +25,40 @@ function Barra({ label, value, max, color }) {
 export function AdminDashboard({ students, income }) {
   const [detalle, setDetalle] = useState(null)  // 'activos' | 'clases' | 'ingresos' | 'asistencia'
 
+  // El dashboard muestra el año en curso (el historial de años anteriores está en Ingresos y Pagos)
+  const anio     = anioActual()
+  const delAnio  = (s) => (s.asistencia || []).filter(a => anioDe(a.f) === anio)
   const activos  = students.filter(s => s.estado === "OK" && !s.archivado)
   const vencidos = students.filter(s => s.estado === "VENCIDO" && !s.archivado)
-  const totalCl  = students.reduce((a, s) => a + s.realizadas, 0)
+  const totalCl  = students.reduce((a, s) => a + delAnio(s).filter(x => x.m === "P" || x.m === "I" || x.m === "R").length, 0)
   const lastMes  = income[income.length - 1]
-  const mesNombre = MESES[new Date().getMonth()]
-  const cobradoMes = students.reduce((a, s) => a + ((s.pagos && s.pagos[mesNombre]) || 0), 0)
+  const mesIdx    = new Date().getMonth()
+  const mesNombre = MESES[mesIdx]
+  const cobradoMes = students.reduce((a, s) => a + (s.pagosDetalle || [])
+    .filter(p => anioPago(p) === anio && mesPago(p) === mesIdx)
+    .reduce((b, p) => b + (p.monto || 0), 0), 0)
 
-  // Última clase real
+  // Última clase real (puede ser del año anterior si todavía no hubo clases este año)
   let ultimaFecha = null
   students.forEach(s => s.asistencia.forEach(a => {
-    const k = (f => { const [d,m]=String(f).split("/").map(Number); return (m||0)*100+(d||0) })(a.f)
-    const ku = ultimaFecha ? (f => { const [d,m]=String(f).split("/").map(Number); return (m||0)*100+(d||0) })(ultimaFecha) : -1
-    if (k > ku) ultimaFecha = a.f
+    if (!ultimaFecha || dateKey(a.f) > dateKey(ultimaFecha)) ultimaFecha = a.f
   }))
   const hoyPres = ultimaFecha
     ? students.filter(s => s.asistencia.some(a => a.f === ultimaFecha && a.m === "P"))
     : []
 
-  // Distribución global de asistencias
+  // Distribución de asistencias del año
   const dist = { P:0, I:0, X:0, R:0 }
-  students.forEach(s => s.asistencia.forEach(a => { if (dist[a.m] !== undefined) dist[a.m]++ }))
+  students.forEach(s => delAnio(s).forEach(a => { if (dist[a.m] !== undefined) dist[a.m]++ }))
   const totMarcas = dist.P + dist.I + dist.X + dist.R
   const promAsist = totMarcas ? Math.round(((dist.P + dist.R) / totMarcas) * 100) : 0
 
   // Asistencia por día de la semana
   const wd = DIAS.map(() => ({ pres:0, tot:0 }))
-  students.forEach(s => s.asistencia.forEach(a => {
+  students.forEach(s => delAnio(s).forEach(a => {
     if (!a.m) return
-    const [d,m] = String(a.f).split("/").map(Number)
-    const idx = new Date(2026, (m||1)-1, d||1).getDay()
+    const { d, m, y } = partesFecha(a.f)
+    const idx = new Date(y, (m||1)-1, d||1).getDay()
     wd[idx].tot++
     if (a.m === "P" || a.m === "R") wd[idx].pres++
   }))
@@ -85,19 +89,19 @@ export function AdminDashboard({ students, income }) {
     <div style={{padding:24}}>
       <div style={{marginBottom:20}}>
         <h1 style={{fontSize:22,fontWeight:700,color:B.text,margin:0}}>Dashboard</h1>
-        <p style={{color:B.textSub,fontSize:13,margin:"4px 0 0"}}>Tocá cada tarjeta para ver el detalle · 2026</p>
+        <p style={{color:B.textSub,fontSize:13,margin:"4px 0 0"}}>Tocá cada tarjeta para ver el detalle · {anio}</p>
       </div>
 
       <div style={{display:"flex",gap:12,marginBottom:20,flexWrap:"wrap"}}>
         <StatCard label="Activos"    value={activos.length} sub={`${vencidos.length} vencidos`} icon="✅" onClick={()=>setDetalle("activos")}/>
-        <StatCard label="Clases"     value={totalCl}        sub="realizadas"  icon="🎾" color="#60a5fa" onClick={()=>setDetalle("clases")}/>
+        <StatCard label="Clases"     value={totalCl}        sub={`dadas en ${anio}`}  icon="🎾" color="#60a5fa" onClick={()=>setDetalle("clases")}/>
         <StatCard label={`Cobrado ${mesNombre}`} value={fmt(cobradoMes)} sub="pagos registrados" icon="💰" onClick={()=>setDetalle("ingresos")}/>
         <StatCard label="Asistencia" value={`${promAsist}%`} sub="promedio"    icon="📈" onClick={()=>setDetalle("asistencia")}/>
       </div>
 
       <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
         <div style={{flex:"1 1 340px",background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:12,padding:20}}>
-          <div style={{fontSize:13,fontWeight:600,color:B.text,marginBottom:12}}>Ingresos 2026</div>
+          <div style={{fontSize:13,fontWeight:600,color:B.text,marginBottom:12}}>Ingresos {anio}</div>
           <ResponsiveContainer width="100%" height={170}>
             <AreaChart data={income}>
               <defs>
@@ -183,11 +187,11 @@ export function AdminDashboard({ students, income }) {
                 <div style={{fontSize:11,color:B.textSub,textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>Registro anual (planilla · incluye cancha) · {fmt(totalAnual)}</div>
                 <div style={{display:"flex",gap:8,marginBottom:14}}>
                   <div style={{flex:1,background:B.bg,border:`1px solid ${B.border}`,borderRadius:10,padding:"10px",textAlign:"center"}}>
-                    <div style={{fontSize:16,fontWeight:700,color:B.gold}}>{Math.round(totalProfe/totalAnual*100)}%</div>
+                    <div style={{fontSize:16,fontWeight:700,color:B.gold}}>{totalAnual ? Math.round(totalProfe/totalAnual*100) : 0}%</div>
                     <div style={{fontSize:10,color:B.textSub}}>Profe · {fmt(totalProfe)}</div>
                   </div>
                   <div style={{flex:1,background:B.bg,border:`1px solid ${B.border}`,borderRadius:10,padding:"10px",textAlign:"center"}}>
-                    <div style={{fontSize:16,fontWeight:700,color:"#60a5fa"}}>{Math.round(totalCancha/totalAnual*100)}%</div>
+                    <div style={{fontSize:16,fontWeight:700,color:"#60a5fa"}}>{totalAnual ? Math.round(totalCancha/totalAnual*100) : 0}%</div>
                     <div style={{fontSize:10,color:B.textSub}}>Cancha · {fmt(totalCancha)}</div>
                   </div>
                 </div>
