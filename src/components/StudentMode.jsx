@@ -1,6 +1,6 @@
 // src/components/StudentMode.jsx
 import { useState, useEffect } from "react"
-import { B, LR, AT, NOTE_STYLE, fmtFull, fmtFechaCorta, getNotifications, LogoLR, DIAS_LABEL, CAP_TIPO, TIPO_LABEL, NIVELES, NIVELES_CORTO, progresoTotal, periodoEval, fmtSeg, compararEval } from "../constants"
+import { B, LR, AT, NOTE_STYLE, fmtFull, fmtFechaCorta, getNotifications, LogoLR, DIAS_LABEL, CAP_TIPO, TIPO_LABEL, NIVELES, NIVELES_CORTO, progresoTotal, periodoEval, fmtSeg, compararEval, fmtPct } from "../constants"
 
 export function StudentMode({ student, onLogout, consejos = [], schedule = {}, temas = [], onLoadNotas, onAddNota, onDeleteNota }) {
   const [tab, setTab] = useState("cuenta")
@@ -370,6 +370,31 @@ export function StudentMode({ student, onLogout, consejos = [], schedule = {}, t
                                   </div>
                                 ))}
                                 {prev && <div style={{fontSize:10,color:LR.textMuted,marginTop:4}}>▼ verde = más rápido que la evaluación anterior</div>}
+
+                                {c.aciertos.some(t => t.total != null) && (
+                                  <>
+                                    <div style={sub}>Tests de acierto (20 bolas de cada tipo)</div>
+                                    <div style={{display:"flex",gap:8,fontSize:10,color:LR.textMuted,paddingBottom:4}}>
+                                      <div style={{flex:1}}></div>
+                                      <div style={{minWidth:48,textAlign:"center"}}>Neutral</div>
+                                      <div style={{minWidth:48,textAlign:"center"}}>Ofensiva</div>
+                                      <div style={{minWidth:44,textAlign:"right"}}>Total</div>
+                                      {prev && <div style={{minWidth:40,textAlign:"right"}}></div>}
+                                    </div>
+                                    {c.aciertos.filter(t => t.total != null).map(t => (
+                                      <div key={t.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:`1px solid ${LR.border}`}}>
+                                        <div style={{flex:1,minWidth:0,fontSize:13,color:LR.text}}>{t.nombre}</div>
+                                        <div style={{fontSize:12,color:LR.crema,minWidth:48,textAlign:"center"}}>{fmtPct(t.neutral)}</div>
+                                        <div style={{fontSize:12,color:LR.crema,minWidth:48,textAlign:"center"}}>{fmtPct(t.ofensivo)}</div>
+                                        <div style={{fontSize:13,color:LR.text,fontWeight:700,minWidth:44,textAlign:"right"}}>{fmtPct(t.total)}</div>
+                                        {prev && <div style={{fontSize:11,fontWeight:700,minWidth:40,textAlign:"right",color:t.dTotal==null?LR.textMuted:t.dTotal>0?verde:t.dTotal<0?rojo:LR.textSub}}>
+                                          {t.dTotal==null ? "" : t.dTotal>0 ? `▲ ${t.dTotal}` : t.dTotal<0 ? `▼ ${-t.dTotal}` : "="}
+                                        </div>}
+                                      </div>
+                                    ))}
+                                    {prev && <div style={{fontSize:10,color:LR.textMuted,marginTop:4}}>▲ verde = más aciertos que la evaluación anterior (puntos de %)</div>}
+                                  </>
+                                )}
 
                                 {prev && c.subieron.length > 0 && (
                                   <>
