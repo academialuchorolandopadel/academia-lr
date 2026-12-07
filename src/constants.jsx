@@ -199,14 +199,25 @@ export const aniosConDatos = (students = []) => {
   return [...set].filter(Boolean).sort((a, b) => b - a)
 }
 
-// Ingresos mensuales por profe: seed histórico (Ene–Jun 2026, solo head) + automático desde pagos
+// Concepto de un pago. "clases" suma clases al paquete; "pretemporada" nunca suma clases
+// (es la inscripción a la pretemporada) y se puede cobrar también a participantes.
+// Los pagos viejos no tienen concepto: son de clases.
+export const CONCEPTOS_PAGO = [
+  { id:"clases",       nombre:"Clases" },
+  { id:"pretemporada", nombre:"Pretemporada" },
+]
+export const esPagoPretemp = (p) => !!p && p.concepto === "pretemporada"
+
+// Ingresos mensuales por profe: seed histórico (Ene–Jun 2026, solo head) + automático desde pagos.
+// total = todo lo cobrado = profe (clases) + cancha + pretemp (pretemporada).
 const MESES_CORTO = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"]
 export const ingresosMensuales = (students = [], year, conSeed = false) => {
-  const auto = {}
+  const auto = {}, pret = {}
   students.forEach(s => (s.pagosDetalle || []).forEach(p => {
     if (p.fecha && Number(String(p.fecha).slice(0,4)) === year) {
       const mi = Number(String(p.fecha).slice(5,7)) - 1
       auto[mi] = (auto[mi] || 0) + (p.monto || 0)
+      if (esPagoPretemp(p)) pret[mi] = (pret[mi] || 0) + (p.monto || 0)
     }
   }))
   const seed = {}
@@ -214,8 +225,8 @@ export const ingresosMensuales = (students = [], year, conSeed = false) => {
   if (conSeed && year === ANIO_SIN_DATO) INCOME_DATA.forEach((m, i) => { seed[i] = m })
   const out = []
   for (let i = 0; i < 12; i++) {
-    if (seed[i]) out.push({ mes: MESES_CORTO[i], total: seed[i].total, profe: seed[i].profe, cancha: seed[i].cancha })
-    else if (auto[i] > 0) out.push({ mes: MESES_CORTO[i], total: auto[i], profe: auto[i], cancha: 0 })
+    if (seed[i]) out.push({ mes: MESES_CORTO[i], total: seed[i].total, profe: seed[i].profe, cancha: seed[i].cancha, pretemp: 0 })
+    else if (auto[i] > 0) out.push({ mes: MESES_CORTO[i], total: auto[i], profe: auto[i] - (pret[i] || 0), cancha: 0, pretemp: pret[i] || 0 })
   }
   return out
 }

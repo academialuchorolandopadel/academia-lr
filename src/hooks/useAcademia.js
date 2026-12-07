@@ -81,6 +81,7 @@ async function fetchAlumnoFull(docSnap) {
       monto: x.monto || 0,
       clases: (x.clases ?? null),
       mes: x.mes || mesDeFecha(fecha),
+      concepto: x.concepto || 'clases',
     }
   })
   base.pagosDetalle = sortPagos(base.pagosDetalle)
@@ -242,22 +243,24 @@ export function useAcademia(cargarTodo = false) {
     }
   }, [])
 
-  // Registrar un pago = un paquete nuevo { monto, clases, fecha }
-  const addPayment = useCallback((id, { monto, clases = 0, fecha = null }) => {
+  // Registrar un pago { monto, clases, fecha, concepto }. Un pago de clases es un paquete nuevo;
+  // uno de pretemporada nunca suma clases al paquete.
+  const addPayment = useCallback((id, { monto, clases = 0, fecha = null, concepto = 'clases' }) => {
     const old = studentsRef.current.find(s => s.id === id)
     if (!old) return
     const f = fecha || isoLocal()
-    const cl = Number(clases) || 0
+    const conc = concepto === 'pretemporada' ? 'pretemporada' : 'clases'
+    const cl = conc === 'pretemporada' ? 0 : (Number(clases) || 0)
     const mes = mesDeFecha(f)
     const abonadas = old.abonadas + cl
     const estado = computeEstado(abonadas, old.realizadas)
     const tempId = 'tmp_' + Date.now()
-    const rec = { id: tempId, fecha: f, monto: Number(monto), clases: cl, mes }
+    const rec = { id: tempId, fecha: f, monto: Number(monto), clases: cl, mes, concepto: conc }
     const detalle = sortPagos([rec, ...(old.pagosDetalle || [])])
     commitLocal(id, { ...old, pagosDetalle: detalle, pagos: pagosMap(detalle), abonadas, estado })
     ;(async () => {
       try {
-        const ref = await addDoc(collection(db, 'alumnos', id, 'pagos'), { fecha: f, monto: Number(monto), clases: cl, mes })
+        const ref = await addDoc(collection(db, 'alumnos', id, 'pagos'), { fecha: f, monto: Number(monto), clases: cl, mes, concepto: conc })
         const cur = studentsRef.current.find(s => s.id === id)
         if (cur) {
           const fixed = (cur.pagosDetalle || []).map(p => p.id === tempId ? { ...p, id: ref.id } : p)
@@ -269,22 +272,23 @@ export function useAcademia(cargarTodo = false) {
   }, [])
 
   // Editar un pago existente (ajusta abonadas por la diferencia de clases)
-  const updatePayment = useCallback((id, pagoId, { monto, clases, fecha }) => {
+  const updatePayment = useCallback((id, pagoId, { monto, clases, fecha, concepto }) => {
     const old = studentsRef.current.find(s => s.id === id)
     if (!old) return
     const prev = (old.pagosDetalle || []).find(p => p.id === pagoId)
     if (!prev) return
     const f = fecha || prev.fecha || isoLocal()
-    const cl = Number(clases) || 0
+    const conc = (concepto || prev.concepto) === 'pretemporada' ? 'pretemporada' : 'clases'
+    const cl = conc === 'pretemporada' ? 0 : (Number(clases) || 0)
     const mes = mesDeFecha(f)
     const abonadas = old.abonadas + (cl - (Number(prev.clases) || 0))
     const estado = computeEstado(abonadas, old.realizadas)
     const detalle = sortPagos((old.pagosDetalle || []).map(p =>
-      p.id === pagoId ? { ...p, fecha: f, monto: Number(monto), clases: cl, mes } : p))
+      p.id === pagoId ? { ...p, fecha: f, monto: Number(monto), clases: cl, mes, concepto: conc } : p))
     commitLocal(id, { ...old, pagosDetalle: detalle, pagos: pagosMap(detalle), abonadas, estado })
     ;(async () => {
       try {
-        await updateDoc(doc(db, 'alumnos', id, 'pagos', pagoId), { fecha: f, monto: Number(monto), clases: cl, mes })
+        await updateDoc(doc(db, 'alumnos', id, 'pagos', pagoId), { fecha: f, monto: Number(monto), clases: cl, mes, concepto: conc })
         await updateDoc(doc(db, 'alumnos', id), { abonadas, estado })
       } catch (e) { console.error('updatePayment error:', e) }
     })()

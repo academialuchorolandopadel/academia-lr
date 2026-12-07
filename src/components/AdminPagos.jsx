@@ -1,10 +1,28 @@
 // src/components/AdminPagos.jsx
 import { useState } from "react"
-import { B, MESES, fmt, fmtFull, fmtFechaCorta, avatarColor, anioActual, anioPago, mesPago, aniosConDatos } from "../constants"
+import { B, MESES, fmt, fmtFull, fmtFechaCorta, avatarColor, anioActual, anioPago, mesPago, aniosConDatos, esParticipante, esPagoPretemp, CONCEPTOS_PAGO } from "../constants"
 
 const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` }
 const inp = {width:"100%",margin:"4px 0 12px",padding:"10px",background:B.bg,border:`1px solid ${B.border}`,borderRadius:8,color:B.text,fontSize:14,outline:"none"}
 const lbl = {fontSize:11,color:B.textSub,textTransform:"uppercase",letterSpacing:1}
+const AZUL = "#93b4f5"   // pagos de pretemporada en la grilla
+
+// Elegir concepto: Clases (suma clases al paquete) o Pretemporada (no suma clases)
+function ElegirConcepto({ valor, onChange }) {
+  return (
+    <div style={{display:"flex",gap:6,margin:"4px 0 12px"}}>
+      {CONCEPTOS_PAGO.map(c => {
+        const on = valor === c.id
+        return (
+          <button key={c.id} onClick={()=>onChange(c.id)}
+            style={{flex:1,padding:"9px 6px",borderRadius:8,border:`1px solid ${on?B.gold:B.border}`,background:on?B.goldBg:"transparent",color:on?B.gold:B.textSub,fontSize:13,fontWeight:on?700:400,cursor:"pointer"}}>
+            {c.nombre}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePayment }) {
   const [nuevo, setNuevo]       = useState(false)
@@ -15,10 +33,13 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
   const [fMonto, setFMonto]   = useState("")
   const [fClases, setFClases] = useState("")
   const [fFecha, setFFecha]   = useState(hoyISO())
+  const [fConcepto, setFConcepto] = useState("clases")
   const [anio, setAnio]       = useState(anioActual())   // la grilla muestra un año a la vez
 
   const anios    = aniosConDatos(students)
-  const activos  = students.filter(s => !s.archivado)
+  // Clases: solo alumnos. Pretemporada: alumnos y participantes.
+  const pretemp  = fConcepto === "pretemporada"
+  const activos  = students.filter(s => !s.archivado && (pretemp || !esParticipante(s)))
   const delAnio  = (s) => (s.pagosDetalle || []).filter(p => anioPago(p) === anio)
   const conPagos = students.filter(s => delAnio(s).length > 0)
                            .sort((a,b) => a.nombre.localeCompare(b.nombre))
@@ -33,21 +54,26 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
     .filter(p => p.fecha && Number(p.fecha.slice(0,4))===anioAct && Number(p.fecha.slice(5,7))===mesAct)
     .reduce((b,p) => b + (p.monto||0), 0), 0)
 
-  const abrirNuevo = () => { setFSid(""); setFMonto(""); setFClases(""); setFFecha(hoyISO()); setNuevo(true) }
+  const abrirNuevo = () => { setFSid(""); setFMonto(""); setFClases(""); setFFecha(hoyISO()); setFConcepto("clases"); setNuevo(true) }
+  const cambiarConcepto = (c) => {
+    setFConcepto(c)
+    // Un participante no puede tener un pago de clases: si estaba elegido, se limpia
+    if (c === "clases") { const s = students.find(x => x.id === fSid); if (s && esParticipante(s)) setFSid("") }
+  }
   const guardarNuevo = () => {
     if (!fSid || !(Number(fMonto) > 0)) return
-    onAddPayment(fSid, { monto: Number(fMonto), clases: Number(fClases)||0, fecha: fFecha })
+    onAddPayment(fSid, { monto: Number(fMonto), clases: pretemp ? 0 : (Number(fClases)||0), fecha: fFecha, concepto: fConcepto })
     setNuevo(false)
   }
   const abrirPago = (s, p) => { setSel({ ...p, sid: s.id, nombre: s.nombre, iniciales: s.iniciales }); setEditando(false) }
-  const abrirEditar = () => { setFMonto(String(sel.monto)); setFClases(sel.clases!=null?String(sel.clases):""); setFFecha(sel.fecha||hoyISO()); setEditando(true) }
+  const abrirEditar = () => { setFMonto(String(sel.monto)); setFClases(sel.clases!=null?String(sel.clases):""); setFFecha(sel.fecha||hoyISO()); setFConcepto(sel.concepto || "clases"); setEditando(true) }
   const guardarEdit = () => {
     if (!(Number(fMonto) > 0)) return
-    onUpdatePayment(sel.sid, sel.id, { monto: Number(fMonto), clases: Number(fClases)||0, fecha: fFecha })
+    onUpdatePayment(sel.sid, sel.id, { monto: Number(fMonto), clases: pretemp ? 0 : (Number(fClases)||0), fecha: fFecha, concepto: fConcepto })
     setSel(null); setEditando(false)
   }
   const quitar = () => {
-    if (window.confirm(`¿Quitar este pago de ${sel.nombre}? Se descuentan sus clases del paquete.`)) {
+    if (window.confirm(esPagoPretemp(sel) ? `¿Quitar este pago de pretemporada de ${sel.nombre}?` : `¿Quitar este pago de ${sel.nombre}? Se descuentan sus clases del paquete.`)) {
       onRemovePayment(sel.sid, sel.id); setSel(null); setEditando(false)
     }
   }
@@ -104,8 +130,8 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
                         : <div style={{display:"flex",flexDirection:"column",gap:3,alignItems:"flex-end"}}>
                             {pays.map((p,j) => (
                               <button key={p.id||j} onClick={()=>abrirPago(s,p)}
-                                style={{background:"transparent",border:"none",padding:0,cursor:"pointer",fontSize:12,color:B.gold,fontWeight:500,textDecoration:pays.length>1?"underline":"none"}}>
-                                {fmt(p.monto)}
+                                style={{background:"transparent",border:"none",padding:0,cursor:"pointer",fontSize:12,color:esPagoPretemp(p)?AZUL:B.gold,fontWeight:500,textDecoration:pays.length>1?"underline":"none"}}>
+                                {esPagoPretemp(p) ? "PT " : ""}{fmt(p.monto)}
                               </button>
                             ))}
                           </div>}
@@ -133,23 +159,29 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
         </table>
       </div>
       {conPagos.length===0 && <div style={{fontSize:13,color:B.textMuted,marginTop:14}}>Sin pagos registrados en {anio}.</div>}
+      {conPagos.some(s => delAnio(s).some(esPagoPretemp)) && <div style={{fontSize:11,color:B.textMuted,marginTop:10}}><span style={{color:AZUL,fontWeight:600}}>PT</span> = pago de pretemporada (no suma clases al paquete)</div>}
 
       {nuevo && (
         <div onClick={cerrar} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000,padding:20}}>
           <div onClick={e=>e.stopPropagation()} style={{background:B.bgCard,border:`1px solid ${B.goldBorder}`,borderRadius:16,padding:22,width:"100%",maxWidth:360,maxHeight:"88vh",overflowY:"auto"}}>
-            <div style={{fontSize:15,fontWeight:700,color:B.gold,marginBottom:14}}>Registrar pago (nuevo paquete)</div>
-            <label style={lbl}>Alumno</label>
+            <div style={{fontSize:15,fontWeight:700,color:B.gold,marginBottom:14}}>{pretemp ? "Registrar pago de pretemporada" : "Registrar pago (nuevo paquete)"}</div>
+            <label style={lbl}>Concepto</label>
+            <ElegirConcepto valor={fConcepto} onChange={cambiarConcepto}/>
+            <label style={lbl}>{pretemp ? "Alumno o participante" : "Alumno"}</label>
             <select value={fSid} onChange={e=>setFSid(e.target.value)} style={inp}>
-              <option value="">Elegí un alumno…</option>
-              {activos.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+              <option value="">{pretemp ? "Elegí a la persona…" : "Elegí un alumno…"}</option>
+              {activos.map(s => <option key={s.id} value={s.id}>{s.nombre}{esParticipante(s) ? " (participante)" : ""}</option>)}
             </select>
             <label style={lbl}>Monto (₲)</label>
             <input type="number" inputMode="numeric" value={fMonto} onChange={e=>setFMonto(e.target.value)} placeholder="650000" style={inp}/>
-            <label style={lbl}>Clases que cubre este pago</label>
-            <input type="number" inputMode="numeric" value={fClases} onChange={e=>setFClases(e.target.value)} placeholder="8" style={inp}/>
-            <label style={lbl}>Fecha del pago (inicio del paquete)</label>
+            {!pretemp && <>
+              <label style={lbl}>Clases que cubre este pago</label>
+              <input type="number" inputMode="numeric" value={fClases} onChange={e=>setFClases(e.target.value)} placeholder="8" style={inp}/>
+            </>}
+            {pretemp && <div style={{fontSize:11,color:B.textSub,margin:"-4px 0 12px",lineHeight:1.4}}>No suma clases al paquete: cuenta solo como ingreso de pretemporada.</div>}
+            <label style={lbl}>{pretemp ? "Fecha del pago" : "Fecha del pago (inicio del paquete)"}</label>
             <input type="date" value={fFecha} onChange={e=>setFFecha(e.target.value)} style={inp}/>
-            <button onClick={guardarNuevo} style={{width:"100%",padding:"11px",borderRadius:9,border:"none",background:B.gold,color:B.bgDark,fontSize:14,fontWeight:700,cursor:"pointer"}}>Guardar paquete</button>
+            <button onClick={guardarNuevo} style={{width:"100%",padding:"11px",borderRadius:9,border:"none",background:B.gold,color:B.bgDark,fontSize:14,fontWeight:700,cursor:"pointer"}}>{pretemp ? "Guardar pago" : "Guardar paquete"}</button>
             <button onClick={cerrar} style={{width:"100%",marginTop:8,padding:"10px",borderRadius:9,border:`1px solid ${B.border}`,background:"transparent",color:B.textSub,fontSize:13,cursor:"pointer"}}>Cancelar</button>
           </div>
         </div>
@@ -166,16 +198,20 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
             {!editando ? (
               <>
                 <div style={{background:B.bg,border:`1px solid ${B.border}`,borderRadius:12,padding:16,marginBottom:14}}>
-                  <div style={{fontSize:10,color:B.textSub,textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>Paquete registrado</div>
+                  <div style={{fontSize:10,color:B.textSub,textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>{esPagoPretemp(sel) ? "Pago de pretemporada" : "Paquete registrado"}</div>
                   <div style={{display:"flex",justifyContent:"space-between",fontSize:13,marginBottom:8}}>
                     <span style={{color:B.textSub}}>Fecha (inicio)</span><span style={{color:B.text,fontWeight:600}}>{fmtFechaCorta(sel.fecha)}</span>
                   </div>
                   <div style={{display:"flex",justifyContent:"space-between",fontSize:13,marginBottom:8}}>
                     <span style={{color:B.textSub}}>Monto</span><span style={{color:B.gold,fontWeight:700}}>{fmtFull(sel.monto)}</span>
                   </div>
-                  <div style={{display:"flex",justifyContent:"space-between",fontSize:13}}>
-                    <span style={{color:B.textSub}}>Clases pagadas</span><span style={{color:B.text,fontWeight:600}}>{sel.clases!=null?sel.clases:"no especificado"}</span>
-                  </div>
+                  {esPagoPretemp(sel)
+                    ? <div style={{display:"flex",justifyContent:"space-between",fontSize:13}}>
+                        <span style={{color:B.textSub}}>Concepto</span><span style={{color:AZUL,fontWeight:600}}>Pretemporada</span>
+                      </div>
+                    : <div style={{display:"flex",justifyContent:"space-between",fontSize:13}}>
+                        <span style={{color:B.textSub}}>Clases pagadas</span><span style={{color:B.text,fontWeight:600}}>{sel.clases!=null?sel.clases:"no especificado"}</span>
+                      </div>}
                 </div>
                 <button onClick={abrirEditar} style={{width:"100%",padding:"11px",borderRadius:9,border:"none",background:B.gold,color:B.bgDark,fontSize:14,fontWeight:700,cursor:"pointer"}}>Editar</button>
                 <button onClick={quitar} style={{width:"100%",marginTop:8,padding:"10px",borderRadius:9,border:`1px solid ${B.dangerBorder}`,background:B.dangerBg,color:"#f87171",fontSize:13,fontWeight:600,cursor:"pointer"}}>Quitar pago</button>
@@ -183,11 +219,17 @@ export function AdminPagos({ students, onAddPayment, onUpdatePayment, onRemovePa
               </>
             ) : (
               <>
+                {!esParticipante(students.find(x => x.id === sel.sid)) && <>
+                  <label style={lbl}>Concepto</label>
+                  <ElegirConcepto valor={fConcepto} onChange={setFConcepto}/>
+                </>}
                 <label style={lbl}>Monto (₲)</label>
                 <input type="number" inputMode="numeric" value={fMonto} onChange={e=>setFMonto(e.target.value)} style={inp}/>
-                <label style={lbl}>Clases que cubre este pago</label>
-                <input type="number" inputMode="numeric" value={fClases} onChange={e=>setFClases(e.target.value)} style={inp}/>
-                <label style={lbl}>Fecha del pago (inicio del paquete)</label>
+                {!pretemp && <>
+                  <label style={lbl}>Clases que cubre este pago</label>
+                  <input type="number" inputMode="numeric" value={fClases} onChange={e=>setFClases(e.target.value)} style={inp}/>
+                </>}
+                <label style={lbl}>{pretemp ? "Fecha del pago" : "Fecha del pago (inicio del paquete)"}</label>
                 <input type="date" value={fFecha} onChange={e=>setFFecha(e.target.value)} style={inp}/>
                 <button onClick={guardarEdit} style={{width:"100%",padding:"11px",borderRadius:9,border:"none",background:B.gold,color:B.bgDark,fontSize:14,fontWeight:700,cursor:"pointer"}}>Guardar cambios</button>
                 <button onClick={()=>setEditando(false)} style={{width:"100%",marginTop:8,padding:"10px",borderRadius:9,border:`1px solid ${B.border}`,background:"transparent",color:B.textSub,fontSize:13,cursor:"pointer"}}>Volver</button>

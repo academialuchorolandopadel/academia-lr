@@ -4,7 +4,7 @@ import { B, fmtFull, fmtFechaCorta, MESES, CAP_TIPO, anioActual, aniosConDatos, 
 import { ImportarPretemporada } from "./ImportarPretemporada"
 
 // Se muestra al pie de esta pantalla: sirve para confirmar que cada celu/tablet ya tiene la versión nueva
-const VERSION_APP = "pretemporadas 2 · dic. 2026"
+const VERSION_APP = "concepto de pago · dic. 2026"
 
 const hoyTxt = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` }
 
@@ -53,10 +53,10 @@ export function AdminDatos({ students, schedule, planes, consejos, income, onImp
   }
 
   const exportarPagos = () => {
-    const headers = ["Alumno","Fecha","Mes","Monto","Clases"]
+    const headers = ["Alumno","Fecha","Mes","Concepto","Monto","Clases"]
     const rows = []
     students.forEach(s => (s.pagosDetalle||[]).forEach(p =>
-      rows.push([s.nombre, p.fecha?fmtFechaCorta(p.fecha):"", p.mes||"", p.monto||0, p.clases!=null?p.clases:""])))
+      rows.push([s.nombre, p.fecha?fmtFechaCorta(p.fecha):"", p.mes||"", p.concepto==="pretemporada"?"Pretemporada":"Clases", p.monto||0, p.clases!=null?p.clases:""])))
     rows.sort((a,b)=> String(a[0]).localeCompare(String(b[0])))
     descargar(`pagos-${fecha}.csv`, toCSV(headers, rows), "text/csv")
   }
@@ -80,12 +80,15 @@ export function AdminDatos({ students, schedule, planes, consejos, income, onImp
     const mesLabel = MESES[repMes]
     const diasEnMes = new Date(anio, mesNum, 0).getDate()
 
-    // Ingreso cobrado + cantidad de pagos: pagosDetalle con fecha "YYYY-MM-DD" en ese año+mes
-    let ingresoCobrado = 0, cantPagos = 0
+    // Ingreso cobrado + cantidad de pagos: pagosDetalle con fecha "YYYY-MM-DD" en ese año+mes.
+    // La pretemporada va aparte: las métricas por hora y por alumno-clase son solo de clases.
+    let ingresoCobrado = 0, cantPagos = 0, ingresoPretemp = 0
     students.forEach(s => (s.pagosDetalle||[]).forEach(p => {
       if (!p.fecha) return
       const [py, pm] = p.fecha.split("-").map(Number)
-      if (py === anio && pm === mesNum) { ingresoCobrado += (p.monto||0); cantPagos++ }
+      if (py !== anio || pm !== mesNum) return
+      if (p.concepto === "pretemporada") { ingresoPretemp += (p.monto||0); return }
+      ingresoCobrado += (p.monto||0); cantPagos++
     }))
 
     // Alumno-clases + días trabajados: asistencia P/I/R en ese mes y año ("DD/MM/AAAA")
@@ -138,11 +141,12 @@ export function AdminDatos({ students, schedule, planes, consejos, income, onImp
     const ingresoPorAlumnoClase = alumnoClases ? Math.round(ingresoCobrado/alumnoClases) : 0
 
     const headers = [
-      "Mes","Año","Ingreso cobrado","Cantidad de pagos",
+      "Mes","Año","Ingreso cobrado (clases)","Cantidad de pagos",
       "Alumno-clases","Días trabajados",
       "Horas disponibles","Horas dictadas","Ocupación %",
       "Horas individuales","Horas en pareja","Horas grupales","Alumnos promedio por hora",
       "Ingreso por hora dictada","Ingreso por alumno-clase",
+      "Ingreso pretemporada","Ingreso total",
     ]
     const rows = [[
       mesLabel, anio, ingresoCobrado, cantPagos,
@@ -150,6 +154,7 @@ export function AdminDatos({ students, schedule, planes, consejos, income, onImp
       horasDisponibles, horasDictadas, ocupacionPct,
       horasIndividual, horasPareja, horasGrupal, alumnosPromXHora,
       ingresoPorHora, ingresoPorAlumnoClase,
+      ingresoPretemp, ingresoCobrado + ingresoPretemp,
     ]]
     descargar(`reporte-economico-${mesLabel.toLowerCase()}-${anio}.csv`, toCSV(headers, rows), "text/csv")
   }

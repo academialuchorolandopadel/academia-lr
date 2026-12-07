@@ -38,9 +38,9 @@ export function AdminDashboard({ students, income }) {
   const deben     = students.filter(s => !s.archivado && dispDe(s) < 0).sort((a,b) => dispDe(a) - dispDe(b))
   const mesIdx    = new Date().getMonth()
   const mesNombre = MESES[mesIdx]
-  const cobradoMes = students.reduce((a, s) => a + (s.pagosDetalle || [])
-    .filter(p => anioPago(p) === anio && mesPago(p) === mesIdx)
-    .reduce((b, p) => b + (p.monto || 0), 0), 0)
+  // Lo cobrado este mes sale del mismo cálculo que Ingresos (clases + pretemporada, participantes incluidos)
+  const entradaMes = income.find(m => m.mes === MESES[mesIdx].slice(0, 3))
+  const cobradoMes = entradaMes ? entradaMes.total : 0
 
   // Última clase real (puede ser del año anterior si todavía no hubo clases este año)
   let ultimaFecha = null
@@ -71,6 +71,7 @@ export function AdminDashboard({ students, income }) {
   const totalAnual  = income.reduce((a,m) => a+m.total, 0)
   const totalProfe  = income.reduce((a,m) => a+m.profe, 0)
   const totalCancha = income.reduce((a,m) => a+m.cancha, 0)
+  const totalPretemp = income.reduce((a,m) => a+(m.pretemp||0), 0)
   const promMes = income.length ? Math.round(totalAnual / income.length) : 0
   const last3   = income.slice(-3)
   const proy    = last3.length ? Math.round(last3.reduce((a,m)=>a+m.total,0) / last3.length) : 0
@@ -149,10 +150,11 @@ export function AdminDashboard({ students, income }) {
               <CartesianGrid strokeDasharray="3 3" stroke={B.border}/>
               <XAxis dataKey="mes" tick={{fill:B.textSub,fontSize:10}} axisLine={false} tickLine={false}/>
               <YAxis tickFormatter={v => fmt(v)} tick={{fill:B.textSub,fontSize:9}} axisLine={false} tickLine={false}/>
-              <Tooltip formatter={(v,n) => [fmtFull(v), n==="profe"?"Profe":"Cancha"]}
+              <Tooltip formatter={(v,n) => [fmtFull(v), n==="profe"?"Clases":n==="pretemp"?"Pretemporada":"Cancha"]}
                 contentStyle={{background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:8,color:B.text}}/>
               <Area type="monotone" dataKey="profe"  stroke={B.gold}  fill="url(#gP)" strokeWidth={2}/>
               <Area type="monotone" dataKey="cancha" stroke="#60a5fa" fill="url(#gC)" strokeWidth={2}/>
+              {totalPretemp > 0 && <Area type="monotone" dataKey="pretemp" stroke="#93b4f5" fill="none" strokeWidth={2} strokeDasharray="4 3"/>}
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -226,6 +228,12 @@ export function AdminDashboard({ students, income }) {
                     <div style={{fontSize:16,fontWeight:700,color:"#60a5fa"}}>{totalAnual ? Math.round(totalCancha/totalAnual*100) : 0}%</div>
                     <div style={{fontSize:10,color:B.textSub}}>Cancha · {fmt(totalCancha)}</div>
                   </div>
+                  {totalPretemp > 0 && (
+                    <div style={{flex:1,background:B.bg,border:`1px solid ${B.border}`,borderRadius:10,padding:"10px",textAlign:"center"}}>
+                      <div style={{fontSize:16,fontWeight:700,color:"#93b4f5"}}>{Math.round(totalPretemp/totalAnual*100)}%</div>
+                      <div style={{fontSize:10,color:B.textSub}}>Pretemp. · {fmt(totalPretemp)}</div>
+                    </div>
+                  )}
                 </div>
                 <div style={{fontSize:11,color:B.textSub,textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>Por mes</div>
                 {income.map(m => <Barra key={m.mes} label={m.mes} value={Math.round(m.total/1000)} max={Math.max(...income.map(x=>x.total))/1000} color={B.gold}/>)}
