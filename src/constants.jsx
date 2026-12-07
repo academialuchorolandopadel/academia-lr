@@ -310,6 +310,31 @@ export const TESTS_DESPLAZ = [
 ]
 export const PROTOCOLO_TESTS = "10 m ida y vuelta · 3 rondas · se cargan los 3 tiempos en segundos · cuenta el promedio · menos tiempo es mejor"
 
+// Tests de acierto (dic. 2026): miden el % de aciertos, NO definen categoría (eso lo decide el profe).
+// Neutral y ofensiva se registran por separado: el promedio solo esconde quién se cae bajo presión.
+export const BOLAS_ACIERTO = 20
+export const TESTS_ACIERTO = [
+  { id:"smash", nombre:"Smash",           criterio:"Dirección · 3 objetivos, va al que pide el profe" },
+  { id:"volea", nombre:"Volea",           criterio:"Control de la profundidad" },
+  { id:"fondo", nombre:"Pegada de fondo", criterio:"Dirección y altura" },
+  { id:"pared", nombre:"Salida de pared", criterio:"Dirección y altura" },
+]
+export const INTENSIDADES = [
+  { id:"neutral",  nombre:"Neutral" },
+  { id:"ofensivo", nombre:"Ofensiva" },
+]
+export const PROTOCOLO_ACIERTO = "1 ronda por golpe · 20 bolas neutrales y 20 ofensivas, siempre con la misma secuencia de lanzamiento · se cargan los aciertos de cada intensidad · más % es mejor"
+
+// Aciertos (0–20) → % entero. null si no se cargó.
+const aciertosOk = (n) => Number.isInteger(n) && n >= 0 && n <= BOLAS_ACIERTO
+export const pctAcierto = (n) => aciertosOk(n) ? Math.round(n / BOLAS_ACIERTO * 100) : null
+// Total del golpe: aciertos de las dos intensidades sobre 40 (o solo la que se cargó)
+export const pctAciertoTotal = (d = {}) => {
+  const v = INTENSIDADES.map(i => d[i.id]).filter(aciertosOk)
+  return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / (v.length * BOLAS_ACIERTO) * 100) : null
+}
+export const fmtPct = (n) => n == null ? "—" : `${n}%`
+
 // Fecha de hoy en formato ISO "YYYY-MM-DD" (con año, para soportar varias temporadas)
 export const hoyISO = () => {
   const d = new Date()
@@ -503,5 +528,16 @@ export const compararEval = (ev, prev, temas = []) => {
   const deltaCat = comunes.length
     ? Math.round((promCat(comunes.map(g => g.cat)) - promCat(comunes.map(g => g.catPrev))) * 10) / 10
     : null
-  return { tests, subieron, deltaPct, golpes, catGen, catGenPrev, deltaCat }
+  // Tests de acierto: % por intensidad y total, y cuánto cambió cada uno (más es mejor)
+  const dif = (a, b) => a != null && b != null ? a - b : null
+  const aciertos = TESTS_ACIERTO.map(t => {
+    const d  = (ev.aciertos || {})[t.id] || {}
+    const dp = prev ? ((prev.aciertos || {})[t.id] || {}) : {}
+    const neutral = pctAcierto(d.neutral), ofensivo = pctAcierto(d.ofensivo), total = pctAciertoTotal(d)
+    return { ...t, neutral, ofensivo, total,
+      dNeutral: dif(neutral, prev ? pctAcierto(dp.neutral) : null),
+      dOfensivo: dif(ofensivo, prev ? pctAcierto(dp.ofensivo) : null),
+      dTotal: dif(total, prev ? pctAciertoTotal(dp) : null) }
+  })
+  return { tests, subieron, deltaPct, golpes, catGen, catGenPrev, deltaCat, aciertos }
 }

@@ -9,7 +9,7 @@ import {
   DIAS_LABEL, hoyDDMM, dateKey, diaCorto, CAP_TIPO, TIPO_LABEL,
   fmt, fmtFull, fmtFechaCorta, initials, avatarColor, NIVELES, NIVELES_CORTO, progresoTotal, COACHES, HEAD_UID, ingresosMensuales,
   anioActual, anioPago, aniosConDatos,
-  TESTS_DESPLAZ, PROTOCOLO_TESTS, hoyISO, periodoEval, promedioTiempos, fmtSeg, compararEval, genId,
+  TESTS_DESPLAZ, PROTOCOLO_TESTS, TESTS_ACIERTO, INTENSIDADES, PROTOCOLO_ACIERTO, BOLAS_ACIERTO, pctAcierto, pctAciertoTotal, fmtPct, hoyISO, periodoEval, promedioTiempos, fmtSeg, compararEval, genId,
   GOLPES_CAT, CUANTIFICADORES, CATEGORIAS, PARAMS_EXTRA, ESCALA_EXTRA, MANUAL_CAT, promCat, catGeneral, fmtCat,
 } from "../constants"
 import { AdminDashboard } from "./AdminDashboard"
@@ -113,11 +113,16 @@ function EvalForm({ s, temas = [], inicial, esPrimera, onGuardar, onCancelar }) 
       const d = (inicial.desplaz || {})[t.id] || {}
       return [t.id, { nivel: d.nivel || 0, tiempos: [0,1,2].map(i => d.tiempos && d.tiempos[i] != null ? String(d.tiempos[i]).replace(".", ",") : "") }]
     })),
+    aciertos: Object.fromEntries(TESTS_ACIERTO.map(t => {
+      const d = (inicial.aciertos || {})[t.id] || {}
+      return [t.id, Object.fromEntries(INTENSIDADES.map(i => [i.id, d[i.id] != null ? String(d[i.id]) : ""]))]
+    })),
     golpes: JSON.parse(JSON.stringify(inicial.golpes || {})), extras: { ...(inicial.extras || {}) },
     fortalezas: inicial.fortalezas || "", mejorar: inicial.mejorar || "", objetivos: inicial.objetivos || "",
   } : {
     fecha: hoyISO(), tipo: esPrimera ? "inicial" : "trimestral",
     desplaz: Object.fromEntries(TESTS_DESPLAZ.map(t => [t.id, { nivel: 0, tiempos: ["","",""] }])),
+    aciertos: Object.fromEntries(TESTS_ACIERTO.map(t => [t.id, { neutral: "", ofensivo: "" }])),
     golpes: {}, extras: {},
     fortalezas: "", mejorar: "", objetivos: "",
   })
@@ -134,6 +139,9 @@ function EvalForm({ s, temas = [], inicial, esPrimera, onGuardar, onCancelar }) 
     const tiempos = [...p.desplaz[id].tiempos]; tiempos[i] = v
     return { ...p, desplaz: { ...p.desplaz, [id]: { ...p.desplaz[id], tiempos } } }
   })
+  const setAcierto = (id, int, v) => setF(p => ({ ...p, aciertos: { ...p.aciertos, [id]: { ...p.aciertos[id], [int]: v.replace(/[^0-9]/g, "").slice(0, 2) } } }))
+  // Aciertos: entero de 0 a 20; cualquier otra cosa queda sin cargar
+  const entAcierto = (v) => { if (v === "" || v == null) return null; const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= BOLAS_ACIERTO ? n : null }
   const num = (v) => { const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null }
   // La foto del mapa se toma al crear; si se edita una evaluación vieja, se respeta su foto original
   const pctFoto = inicial ? (inicial.pct ?? 0) : progresoTotal(s.habilidades || {}, temas).pct
@@ -150,6 +158,7 @@ function EvalForm({ s, temas = [], inicial, esPrimera, onGuardar, onCancelar }) 
       habilidades: inicial ? (inicial.habilidades || {}) : { ...(s.habilidades || {}) },
       pct: pctFoto,
       desplaz,
+      aciertos: Object.fromEntries(TESTS_ACIERTO.map(t => [t.id, Object.fromEntries(INTENSIDADES.map(i => [i.id, entAcierto(f.aciertos[t.id][i.id])]))])),
       golpes: Object.fromEntries(GOLPES_CAT.map(g => [g.id, Object.fromEntries(CUANTIFICADORES.map(q => [q.id, (f.golpes[g.id] || {})[q.id] ?? null]))])),
       extras: Object.fromEntries(PARAMS_EXTRA.map(p => [p.id, f.extras[p.id] || 0])),
       fortalezas: f.fortalezas.trim(), mejorar: f.mejorar.trim(), objetivos: f.objetivos.trim(),
@@ -247,6 +256,41 @@ function EvalForm({ s, temas = [], inicial, esPrimera, onGuardar, onCancelar }) 
                   style={{width:62,padding:"8px 6px",textAlign:"center",background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:7,color:B.text,fontSize:14,outline:"none"}}/>
               ))}
               <span style={{marginLeft:"auto",fontSize:12,color:prom!=null?B.gold:B.textMuted,fontWeight:700}}>Prom. {fmtSeg(prom)}</span>
+            </div>
+          </div>
+        )
+      })}
+
+      <div style={lbl}>Tests de acierto</div>
+      <div style={{fontSize:11,color:B.textSub,marginBottom:8,lineHeight:1.4}}>{PROTOCOLO_ACIERTO}</div>
+      {TESTS_ACIERTO.map(t => {
+        const d = f.aciertos[t.id]
+        const vals = Object.fromEntries(INTENSIDADES.map(i => [i.id, entAcierto(d[i.id])]))
+        const total = pctAciertoTotal(vals)
+        return (
+          <div key={t.id} style={{background:B.bg,border:`1px solid ${B.border}`,borderRadius:10,padding:"10px 12px",marginBottom:8}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
+              <div style={{minWidth:0}}>
+                <div style={{fontSize:13,color:B.text,fontWeight:600}}>{t.nombre}</div>
+                <div style={{fontSize:10,color:B.textSub}}>{t.criterio}</div>
+              </div>
+              <span style={{fontSize:12,color:total!=null?B.gold:B.textMuted,fontWeight:700,whiteSpace:"nowrap"}}>Total {fmtPct(total)}</span>
+            </div>
+            <div style={{display:"flex",gap:10,marginTop:8}}>
+              {INTENSIDADES.map(i => {
+                const malo = d[i.id] !== "" && vals[i.id] == null
+                return (
+                  <div key={i.id} style={{flex:1,minWidth:0}}>
+                    <div style={{fontSize:10,color:B.textSub,marginBottom:4}}>{i.nombre}</div>
+                    <div style={{display:"flex",alignItems:"center",gap:5}}>
+                      <input value={d[i.id]} onChange={e=>setAcierto(t.id, i.id, e.target.value)} inputMode="numeric" placeholder="—"
+                        style={{width:48,padding:"8px 6px",textAlign:"center",background:B.bgCard,border:`1px solid ${malo?"#f87171":B.border}`,borderRadius:7,color:B.text,fontSize:14,outline:"none"}}/>
+                      <span style={{fontSize:11,color:B.textSub}}>/{BOLAS_ACIERTO}</span>
+                      <span style={{marginLeft:"auto",fontSize:12,color:malo?"#f87171":vals[i.id]!=null?B.text:B.textMuted,fontWeight:600}}>{malo ? `máx. ${BOLAS_ACIERTO}` : fmtPct(pctAcierto(vals[i.id]))}</span>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         )

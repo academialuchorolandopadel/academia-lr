@@ -1,12 +1,12 @@
 // src/utils/reporteEvaluacion.js
 //
 // PDF de una evaluación (prueba de nivel o trimestral) para entregarle al alumno:
-// categoría F.A.P. por golpe y general, desplazamientos, otros parámetros y los
+// categoría F.A.P. por golpe y general, desplazamientos, tests de acierto, otros parámetros y los
 // textos del profe. Si hay una evaluación anterior, muestra cuánto cambió.
 // Usa el motor propio de ./pdf.js (sin librerías).
 
 import {
-  GOLPES_CAT, CUANTIFICADORES, PARAMS_EXTRA, ESCALA_EXTRA, TESTS_DESPLAZ, PROTOCOLO_TESTS,
+  GOLPES_CAT, CUANTIFICADORES, PARAMS_EXTRA, ESCALA_EXTRA, TESTS_DESPLAZ, PROTOCOLO_TESTS, PROTOCOLO_ACIERTO, fmtPct,
   NIVELES, catGolpe, fmtCat, fmtSeg, periodoEval, compararEval,
 } from "../constants"
 import {
@@ -178,6 +178,41 @@ export function armarPdfEvaluacion(datos, logo = null) {
     linea(ops, M, y, A4.w - M, y, BORDE, 0.8)
     y += 14
     if (prev) parrafo("En el cambio, un valor negativo (verde) significa que fue más rápido que en la evaluación anterior.", { size: 8, color: GRIS })
+  }
+
+  // ── Tests de acierto ────────────────────────────────────────────────────────
+  const aciertos = c.aciertos.filter(t => t.total != null)
+  if (aciertos.length) {
+    seccion("Tests de acierto", 60 + 22 + aciertos.length * 30)   // la tabla entera en la misma hoja
+    parrafo(`Protocolo: ${PROTOCOLO_ACIERTO}.`, { size: 8, color: GRIS })
+    y += 4
+    const ca = { test: M + 8, neu: M + 245, ofe: M + 320, tot: M + 400, dif: A4.w - M - 8 }
+    rect(ops, M, y, anchoUtil, 22, NAVY)
+    const o = { size: 8, bold: true, color: "#FFFFFF" }
+    txt(ops, ca.test, y + 14.5, "TEST", o)
+    txt(ops, ca.neu, y + 14.5, "NEUTRAL", { ...o, align: "center" })
+    txt(ops, ca.ofe, y + 14.5, "OFENSIVA", { ...o, align: "center" })
+    txt(ops, ca.tot, y + 14.5, "TOTAL", { ...o, align: "center" })
+    txt(ops, ca.dif, y + 14.5, prev ? "CAMBIO" : "", { ...o, align: "right" })
+    y += 22
+    aciertos.forEach((t, i) => {
+      asegurar(30)
+      if (i % 2 === 1) rect(ops, M, y, anchoUtil, 30, CLARO)
+      txt(ops, ca.test, y + 13, t.nombre, { size: 10, bold: true })
+      txt(ops, ca.test, y + 24, t.criterio, { size: 7.5, color: GRIS })
+      txt(ops, ca.neu, y + 18, fmtPct(t.neutral), { size: 9.5, align: "center", color: t.neutral != null ? NAVY : GRIS })
+      txt(ops, ca.ofe, y + 18, fmtPct(t.ofensivo), { size: 9.5, align: "center", color: t.ofensivo != null ? NAVY : GRIS })
+      txt(ops, ca.tot, y + 18, fmtPct(t.total), { size: 10, bold: true, align: "center", color: NAVY })
+      if (t.dTotal != null && t.dTotal !== 0) {
+        txt(ops, ca.dif, y + 18, `${t.dTotal > 0 ? "+" : "-"}${Math.abs(t.dTotal)} pts`, { size: 9, bold: true, align: "right", color: t.dTotal > 0 ? VERDE : ROJO })
+      } else if (t.dTotal === 0) {
+        txt(ops, ca.dif, y + 18, "igual", { size: 9, align: "right", color: GRIS })
+      }
+      y += 30
+    })
+    linea(ops, M, y, A4.w - M, y, BORDE, 0.8)
+    y += 14
+    parrafo("Neutral: bola sin intención de ataque. Ofensiva: bola con presión. La diferencia entre las dos muestra cuánto se sostiene el golpe bajo presión." + (prev ? " En el cambio, un valor positivo (verde) son más aciertos que en la evaluación anterior." : ""), { size: 8, color: GRIS })
   }
 
   // ── Otros parámetros ────────────────────────────────────────────────────────
