@@ -269,6 +269,37 @@ export const dateKey = (f) => {
   return y * 10000 + m * 100 + d
 }
 
+// ─── Participantes y pretemporadas ────────────────────────────────────────────
+// Un participante hace la pretemporada pero no es alumno de la academia: tiene PIN y portal
+// (para ver sus resultados) pero no tiene paquete de clases, así que no aparece en asistencia,
+// pagos, agenda, cancha ni en los avisos de paquete. Si después se hace alumno, se convierte
+// y conserva su historial.
+export const esParticipante = (s) => !!s && s.tipo === "participante"
+
+// Tests de la pretemporada (mismo protocolo todos los años). menos = el valor más bajo es mejor.
+export const TESTS_PRETEMP = [
+  { id:"t505i",  nombre:"5-0-5 izquierda",          u:"s",  dec:2, menos:true },
+  { id:"t505d",  nombre:"5-0-5 derecha",            u:"s",  dec:2, menos:true },
+  { id:"sprint", nombre:"Sprint 20 m",              u:"s",  dec:2, menos:true },
+  { id:"svSin",  nombre:"Salto vertical sin impulso", u:"cm", dec:0 },
+  { id:"svCon",  nombre:"Salto vertical con impulso", u:"cm", dec:0 },
+  { id:"sh",     nombre:"Salto horizontal",         u:"cm", dec:0 },
+  { id:"lp",     nombre:"Lanzamiento de pecho",     u:"m",  dec:2 },
+  { id:"lri",    nombre:"Lanz. rotacional izq.",    u:"m",  dec:2 },
+  { id:"lrd",    nombre:"Lanz. rotacional der.",    u:"m",  dec:2 },
+  { id:"yoyo",   nombre:"Yo-Yo IR1 (distancia)",    u:"m",  dec:0 },
+  { id:"sent",   nombre:"Sentadilla (fuerza máx. est.)", u:"kg", dec:1 },
+  { id:"press",  nombre:"Press militar (fuerza máx. est.)", u:"kg", dec:1 },
+]
+export const fmtTest = (t, v) => v == null ? "—" : `${Number(v).toFixed(t.dec).replace(".", ",")} ${t.u}`
+// Cambio entre dos valores: { d (con signo), mejora: true/false/null }
+export const cambioTest = (t, antes, ahora) => {
+  if (antes == null || ahora == null) return null
+  const d = Math.round((ahora - antes) * 10 ** t.dec) / 10 ** t.dec
+  return { d, mejora: d === 0 ? null : (t.menos ? d < 0 : d > 0) }
+}
+export const fmtCambio = (t, c) => c == null ? "" : c.d === 0 ? "=" : `${c.d > 0 ? "+" : "−"}${Math.abs(c.d).toFixed(t.dec).replace(".", ",")}`
+
 // ─── Paquetes ─────────────────────────────────────────────────────────────────
 // Consumen clase del paquete: P (presente), I (faltó sin avisar), R (recuperada). X no.
 export const consumeClase = (m) => m === "P" || m === "I" || m === "R"

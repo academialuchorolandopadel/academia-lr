@@ -90,12 +90,14 @@ async function fetchAlumnoFull(docSnap) {
   base.archivado = base.archivado || false
   base.habilidades = base.habilidades || {}
   base.evaluaciones = base.evaluaciones || []
+  base.pretemporadas = base.pretemporadas || []
+  base.tipo = base.tipo || "alumno"
   base.dueno = base.dueno || HEAD_UID
   return base
 }
 
 // ─── Escritura de alumno (solo lo que cambió) ─────────────────────────────────
-const BASE_FIELDS = ['nombre','iniciales','estado','plan','abonadas','email','tel','pin','archivado']
+const BASE_FIELDS = ['nombre','iniciales','estado','plan','abonadas','email','tel','pin','archivado','tipo']
 
 async function syncToFirestore(oldS, newS) {
   const id = newS.id
@@ -412,6 +414,61 @@ export function useAcademia(cargarTodo = false) {
       .catch(err => { console.error('Evaluaciones write error:', err); alert('No se pudo guardar la evaluación. Revisá la conexión y probá de nuevo.') })
   }, [])
 
+  // Pretemporadas: lista por año dentro del doc (como las evaluaciones)
+  const savePretemporadas = useCallback((id, lista) => {
+    const old = studentsRef.current.find(s => s.id === id)
+    if (!old) return Promise.resolve()
+    const pretemporadas = [...(lista || [])].sort((a, b) => a.anio - b.anio)
+    commitLocal(id, { ...old, pretemporadas })
+    return updateDoc(doc(db, 'alumnos', id), { pretemporadas })
+  }, [])
+
+  // Importación de una planilla de pretemporada.
+  // filas: [{ destino: <id de alumno/participante> | "nuevo", nombre, registro }]
+  // Reimportar el mismo año reemplaza ese año. Devuelve { actualizados, creados: [{ nombre, pin }], errores }
+  const importarPretemporada = useCallback(async (anio, filas) => {
+    const res = { actualizados: 0, creados: [], errores: [] }
+    const pinesUsados = new Set(studentsRef.current.map(s => s.pin).concat(['9999']))
+    const nuevoPin = () => {
+      for (let i = 0; i < 2000; i++) {
+        const p = String(1000 + Math.floor(Math.random() * 9000))
+        if (!pinesUsados.has(p)) { pinesUsados.add(p); return p }
+      }
+      return null
+    }
+    for (const f of filas) {
+      try {
+        if (f.destino === 'nuevo') {
+          const nombre = f.nombre.trim()
+          const pin = nuevoPin()
+          if (!pin) throw new Error('sin PIN libre')
+          const base = {
+            nombre, pin, tipo: 'participante',
+            iniciales: nombre.split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase(),
+            estado: 'OK', plan: '—', abonadas: 0, realizadas: 0, email: '', tel: '',
+            dueno: HEAD_UID, pretemporadas: [f.registro],
+          }
+          const ref = await addDoc(collection(db, 'alumnos'), base)
+          const nuevo = { ...base, id: ref.id, asistencia: [], pagos: {}, pagosDetalle: [], evaluaciones: [], habilidades: {}, archivado: false }
+          const next = [...studentsRef.current, nuevo].sort((a,b) => a.nombre.localeCompare(b.nombre))
+          studentsRef.current = next
+          setStudents(next)
+          res.creados.push({ nombre, pin })
+        } else {
+          const s = studentsRef.current.find(x => x.id === f.destino)
+          if (!s) throw new Error('no encontrado')
+          const lista = (s.pretemporadas || []).filter(p => p.anio !== anio).concat([f.registro])
+          await savePretemporadas(s.id, lista)
+          res.actualizados++
+        }
+      } catch (e) {
+        console.error('importarPretemporada:', f.nombre, e)
+        res.errores.push(f.nombre)
+      }
+    }
+    return res
+  }, [savePretemporadas])
+
   const savePlanes = useCallback((lista) => {
     setPlanes(lista)
     setDoc(doc(db, 'config', 'planes'), { lista }).catch(err => console.error('Planes write error:', err))
@@ -422,5 +479,5 @@ export function useAcademia(cargarTodo = false) {
     setDoc(horariosRef(uid), next).catch(err => console.error('Schedule write error:', err))
   }, [])
 
-  return { students, schedules, planes, consejos, temas, canchaRate, loading, error, listo, alumno, loginAlumno, logoutAlumno, updateStudent, addStudent, deleteStudent, addPayment, updatePayment, removePayment, saveSchedule, savePlanes, saveConsejos, saveTemas, saveCanchaRate, setHabilidad, saveEvaluaciones, loadNotas, addNota, deleteNota }
+  return { students, schedules, planes, consejos, temas, canchaRate, loading, error, listo, alumno, loginAlumno, logoutAlumno, updateStudent, addStudent, deleteStudent, addPayment, updatePayment, removePayment, saveSchedule, savePlanes, saveConsejos, saveTemas, saveCanchaRate, setHabilidad, saveEvaluaciones, savePretemporadas, importarPretemporada, loadNotas, addNota, deleteNota }
 }

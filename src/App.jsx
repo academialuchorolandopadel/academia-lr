@@ -102,7 +102,7 @@ export default function App() {
   const [authChecked, setAuthChecked]           = useState(false)
   const [coach, setCoach]                       = useState(null)
   // Solo el profe descarga la academia completa. El alumno entra con loginAlumno(pin).
-  const { students, schedules, planes, consejos, temas, canchaRate, loading, error, listo, alumno, loginAlumno, logoutAlumno, updateStudent, addStudent, deleteStudent, addPayment, updatePayment, removePayment, saveSchedule, savePlanes, saveConsejos, saveTemas, saveCanchaRate, setHabilidad, saveEvaluaciones, loadNotas, addNota, deleteNota } = useAcademia(authChecked && !!coach)
+  const { students, schedules, planes, consejos, temas, canchaRate, loading, error, listo, alumno, loginAlumno, logoutAlumno, updateStudent, addStudent, deleteStudent, addPayment, updatePayment, removePayment, saveSchedule, savePlanes, saveConsejos, saveTemas, saveCanchaRate, setHabilidad, saveEvaluaciones, importarPretemporada, loadNotas, addNota, deleteNota } = useAcademia(authChecked && !!coach)
   const [mode, setMode]                         = useState(null) // null | profe | admin | student
   const [loginError, setLoginError]             = useState("")
 
@@ -162,7 +162,7 @@ export default function App() {
 
       {mode === null      && <PinPad     onSubmit={handleLogin} error={loginError} setError={setLoginError}/>}
       {mode === "profe"   && <ProfeAuth  onSuccess={() => setMode("admin")} onCancel={() => setMode(null)}/>}
-      {mode === "admin"   && <AdminMode  coach={coach} students={students} schedules={schedules} planes={planes} consejos={consejos} temas={temas} onUpdate={updateStudent} onAddStudent={addStudent} onDeleteStudent={deleteStudent} onSaveSchedule={saveSchedule} onSavePlanes={savePlanes} onSaveConsejos={saveConsejos} onSaveTemas={saveTemas} onSetHabilidad={setHabilidad} onSaveEvaluaciones={saveEvaluaciones} canchaRate={canchaRate} onSaveCanchaRate={saveCanchaRate} onAddPayment={addPayment} onUpdatePayment={updatePayment} onRemovePayment={removePayment} onLogout={handleLogout}/>}
+      {mode === "admin"   && <AdminMode  coach={coach} students={students} schedules={schedules} planes={planes} consejos={consejos} temas={temas} onUpdate={updateStudent} onAddStudent={addStudent} onDeleteStudent={deleteStudent} onSaveSchedule={saveSchedule} onSavePlanes={savePlanes} onSaveConsejos={saveConsejos} onSaveTemas={saveTemas} onSetHabilidad={setHabilidad} onSaveEvaluaciones={saveEvaluaciones} onImportarPretemporada={importarPretemporada} canchaRate={canchaRate} onSaveCanchaRate={saveCanchaRate} onAddPayment={addPayment} onUpdatePayment={updatePayment} onRemovePayment={removePayment} onLogout={handleLogout}/>}
       {mode === "student" && currentStudent && <StudentMode student={currentStudent} onLogout={handleLogout} consejos={consejos} schedule={(schedules && schedules[currentStudent.dueno || HEAD_UID]) || { horas: [], asign: {} }} temas={temas} onLoadNotas={loadNotas} onAddNota={addNota} onDeleteNota={deleteNota}/>}
     </>
   )
