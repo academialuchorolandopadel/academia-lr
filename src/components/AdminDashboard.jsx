@@ -32,6 +32,10 @@ export function AdminDashboard({ students, income }) {
   const vencidos = students.filter(s => s.estado === "VENCIDO" && !s.archivado)
   const totalCl  = students.reduce((a, s) => a + delAnio(s).filter(x => x.m === "P" || x.m === "I" || x.m === "R").length, 0)
   const lastMes  = income[income.length - 1]
+  // Paquetes para avisar: a quién le queda una sola clase y quién viene sin pagar
+  const dispDe   = (s) => (s.abonadas || 0) - (s.realizadas || 0)
+  const ultimaPaq = students.filter(s => !s.archivado && dispDe(s) === 1).sort((a,b) => a.nombre.localeCompare(b.nombre))
+  const deben     = students.filter(s => !s.archivado && dispDe(s) < 0).sort((a,b) => dispDe(a) - dispDe(b))
   const mesIdx    = new Date().getMonth()
   const mesNombre = MESES[mesIdx]
   const cobradoMes = students.reduce((a, s) => a + (s.pagosDetalle || [])
@@ -98,6 +102,34 @@ export function AdminDashboard({ students, income }) {
         <StatCard label={`Cobrado ${mesNombre}`} value={fmt(cobradoMes)} sub="pagos registrados" icon="💰" onClick={()=>setDetalle("ingresos")}/>
         <StatCard label="Asistencia" value={`${promAsist}%`} sub="promedio"    icon="📈" onClick={()=>setDetalle("asistencia")}/>
       </div>
+
+      {(ultimaPaq.length > 0 || deben.length > 0) && (
+        <div style={{background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:12,padding:"14px 18px",marginBottom:16}}>
+          <div style={{fontSize:13,fontWeight:600,color:B.text,marginBottom:10}}>Paquetes para avisar</div>
+          {deben.length > 0 && (
+            <div style={{marginBottom:ultimaPaq.length ? 12 : 0}}>
+              <div style={{fontSize:10,color:"#f87171",textTransform:"uppercase",letterSpacing:1,marginBottom:6}}>Deben clases ({deben.length})</div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                {deben.map(s => (
+                  <span key={s.id} style={{fontSize:12,color:"#f87171",background:B.dangerBg,border:`1px solid ${B.dangerBorder}`,borderRadius:14,padding:"4px 10px"}}>
+                    {s.nombre} · <b>{-dispDe(s)}</b>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {ultimaPaq.length > 0 && (
+            <div>
+              <div style={{fontSize:10,color:B.gold,textTransform:"uppercase",letterSpacing:1,marginBottom:6}}>Su próxima clase es la última ({ultimaPaq.length})</div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                {ultimaPaq.map(s => (
+                  <span key={s.id} style={{fontSize:12,color:B.gold,background:B.goldBg,border:`1px solid ${B.goldBorder}`,borderRadius:14,padding:"4px 10px"}}>{s.nombre}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
         <div style={{flex:"1 1 340px",background:B.bgCard,border:`1px solid ${B.border}`,borderRadius:12,padding:20}}>

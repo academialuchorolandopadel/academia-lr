@@ -1,6 +1,6 @@
 // src/components/AdminAsistencia.jsx
 import { useState, useMemo } from "react"
-import { B, AT, DIAS_LABEL, hoyDDMM, diaCorto, avatarColor, fechaDe, fCorta } from "../constants"
+import { B, AT, DIAS_LABEL, hoyDDMM, diaCorto, avatarColor, fechaDe, fCorta, paqueteEnFecha } from "../constants"
 import { useBackClose } from "../hooks/useBackClose"
 import { canchaDe, isoDe, toMin } from "../utils/reporteCancha"
 
@@ -322,6 +322,7 @@ export function AdminAsistencia({ students, schedule, temas = [], onUpdate, onSa
             )}
             {rows.map((s, si) => {
               const pct = overallPct(s)
+              const paq = paqueteEnFecha(s, focusDate)   // aviso para decirle en la cancha
               return (
                 <tr key={s.id} style={{borderBottom:si<rows.length-1?`1px solid ${B.border}`:"none"}}
                   onMouseEnter={e=>e.currentTarget.style.background=B.bg}
@@ -333,6 +334,16 @@ export function AdminAsistencia({ students, schedule, temas = [], onUpdate, onSa
                         ? {fontSize:11,color:"#f87171",whiteSpace:"nowrap",border:`1px solid ${B.dangerBorder}`,background:B.dangerBg,padding:"2px 7px",borderRadius:6,fontWeight:600}
                         : {fontSize:11,color:B.text,whiteSpace:"nowrap"}}>{s.nombre}</span>
                     </div>
+                    {paq && (
+                      <div style={{marginTop:3,marginLeft:31}}>
+                        <span style={paq.tipo === "ultima"
+                          ? {fontSize:10,fontWeight:700,color:B.bgDark,background:B.gold,padding:"2px 7px",borderRadius:6,whiteSpace:"nowrap"}
+                          : {fontSize:10,fontWeight:700,color:"#fff",background:"#dc2626",padding:"2px 7px",borderRadius:6,whiteSpace:"nowrap"}}>
+                          {paq.tipo === "ultima" ? "⚠ Última clase del paquete"
+                            : paq.debe > 0 ? `Sin clases · debe ${paq.debe}` : "Sin clases pagas"}
+                        </span>
+                      </div>
+                    )}
                     {!esSemana && temaDe(s, focusDate) && (
                       <div style={{fontSize:10,color:B.gold,marginTop:3,marginLeft:31,whiteSpace:"nowrap"}}>◆ {temaDe(s, focusDate)}</div>
                     )}
