@@ -4,7 +4,7 @@ import { B, fmtFull, fmtFechaCorta, MESES, CAP_TIPO, anioActual, aniosConDatos, 
 import { ImportarPretemporada } from "./ImportarPretemporada"
 
 // Se muestra al pie de esta pantalla: sirve para confirmar que cada celu/tablet ya tiene la versión nueva
-const VERSION_APP = "pretemporadas · dic. 2026"
+const VERSION_APP = "pretemporadas 2 · dic. 2026"
 
 const hoyTxt = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` }
 

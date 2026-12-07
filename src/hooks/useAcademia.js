@@ -316,19 +316,22 @@ export function useAcademia(cargarTodo = false) {
     if (!/^\d{4}$/.test(pin)) return { ok: false, msg: 'El PIN debe ser de 4 dígitos' }
     if (pin === '9999') return { ok: false, msg: 'El PIN 9999 está reservado para el profe' }
     if (studentsRef.current.some(s => s.pin === pin)) return { ok: false, msg: 'Ese PIN ya está en uso' }
-    const abonadas = Number(data.abonadas) || 0
+    // Participante de pretemporada: sin plan ni paquete de clases
+    const part = data.tipo === 'participante'
+    const abonadas = part ? 0 : (Number(data.abonadas) || 0)
     const base = {
       nombre, pin,
       iniciales: nombre.split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase(),
-      estado: computeEstado(abonadas, 0),
-      plan: data.plan || '8 Clases',
+      estado: part ? 'OK' : computeEstado(abonadas, 0),
+      plan: part ? '—' : (data.plan || '8 Clases'),
       abonadas, realizadas: 0,
       email: data.email || '', tel: data.tel || '',
       dueno: data.dueno || HEAD_UID,
+      ...(part ? { tipo: 'participante', pretemporadas: [] } : {}),
     }
     try {
       const ref = await addDoc(collection(db, 'alumnos'), base)
-      const nuevo = { ...base, id: ref.id, asistencia: [], pagos: {} }
+      const nuevo = { tipo: 'alumno', pretemporadas: [], evaluaciones: [], pagosDetalle: [], habilidades: {}, ...base, id: ref.id, asistencia: [], pagos: {} }
       const next = [...studentsRef.current, nuevo].sort((a,b) => a.nombre.localeCompare(b.nombre))
       studentsRef.current = next
       setStudents(next)

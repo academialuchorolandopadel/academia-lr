@@ -75,26 +75,40 @@ function AdminSidebar({ coach, active, onNav, onLogout }) {
 }
 
 // ─── Alumnos ──────────────────────────────────────────────────────────────────
-const VACIO = { nombre:"", pin:"", plan:"8 Clases", abonadas:"", email:"", tel:"" }
+const VACIO = { nombre:"", pin:"", plan:"8 Clases", abonadas:"", email:"", tel:"", tipo:"alumno" }
 
-function AlumnoForm({ inicial, titulo, onGuardar, onCancelar, error, planOpts = [] }) {
+// elegirTipo: al crear, se elige si es alumno de la academia o participante de pretemporada
+function AlumnoForm({ inicial, titulo, onGuardar, onCancelar, error, planOpts = [], elegirTipo = false }) {
   const [f, setF] = useState(inicial)
   const set = (k, v) => setF(prev => ({ ...prev, [k]: v }))
+  const part = f.tipo === "participante"
   const inp = {width:"100%",margin:"4px 0 10px",padding:"9px 10px",background:B.bg,border:`1px solid ${B.border}`,borderRadius:8,color:B.text,fontSize:14,outline:"none"}
   const lbl = {fontSize:11,color:B.textSub,textTransform:"uppercase",letterSpacing:1}
+  const opt = (activo) => ({flex:1,padding:"9px 6px",borderRadius:8,border:`1px solid ${activo?B.gold:B.border}`,background:activo?B.goldBg:"transparent",color:activo?B.gold:B.textSub,fontSize:12,fontWeight:activo?700:400,cursor:"pointer"})
   return (
     <div>
-      <div style={{fontSize:15,fontWeight:700,color:B.gold,marginBottom:14}}>{titulo}</div>
+      <div style={{fontSize:15,fontWeight:700,color:B.gold,marginBottom:14}}>{elegirTipo ? (part ? "Nuevo participante" : "Nuevo alumno") : titulo}</div>
+      {elegirTipo && (
+        <div style={{marginBottom:12}}>
+          <div style={{display:"flex",gap:6}}>
+            <button onClick={()=>set("tipo","alumno")} style={opt(!part)}>Alumno</button>
+            <button onClick={()=>set("tipo","participante")} style={opt(part)}>Participante pretemporada</button>
+          </div>
+          {part && <div style={{fontSize:11,color:B.textSub,marginTop:6,lineHeight:1.4}}>Hace la pretemporada sin ser alumno: tiene PIN para ver sus resultados, pero no paquete de clases. Si después se hace alumno, lo convertís desde su ficha.</div>}
+        </div>
+      )}
       <label style={lbl}>Nombre</label>
       <input style={inp} value={f.nombre} onChange={e=>set("nombre",e.target.value)} placeholder="Nombre y apellido"/>
       <label style={lbl}>PIN (4 dígitos)</label>
       <input style={inp} value={f.pin} onChange={e=>set("pin",e.target.value)} inputMode="numeric" maxLength={4} placeholder="1234"/>
-      <label style={lbl}>Plan</label>
-      <select style={inp} value={f.plan} onChange={e=>set("plan",e.target.value)}>
-        {planOpts.map(p => <option key={p} value={p}>{p}</option>)}
-      </select>
-      <label style={lbl}>Clases abonadas</label>
-      <input style={inp} type="number" inputMode="numeric" value={f.abonadas} onChange={e=>set("abonadas",e.target.value)} placeholder="0"/>
+      {!part && <>
+        <label style={lbl}>Plan</label>
+        <select style={inp} value={f.plan} onChange={e=>set("plan",e.target.value)}>
+          {planOpts.map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <label style={lbl}>Clases abonadas</label>
+        <input style={inp} type="number" inputMode="numeric" value={f.abonadas} onChange={e=>set("abonadas",e.target.value)} placeholder="0"/>
+      </>}
       <label style={lbl}>Email (opcional)</label>
       <input style={inp} value={f.email} onChange={e=>set("email",e.target.value)} placeholder="—"/>
       <label style={lbl}>Teléfono (opcional)</label>
@@ -621,7 +635,7 @@ function AdminAlumnos({ students, temas = [], onAdd, onUpdate, onDelete, onSetHa
         </div>
         <button onClick={()=>{ setAdding(true); setErr("") }}
           style={{padding:"9px 16px",borderRadius:9,border:"none",background:B.gold,color:B.bgDark,fontSize:13,fontWeight:700,cursor:"pointer"}}>
-          + Agregar alumno
+          + Agregar
         </button>
       </div>
       <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap"}}>
@@ -695,12 +709,12 @@ function AdminAlumnos({ students, temas = [], onAdd, onUpdate, onDelete, onSetHa
           <div onClick={e=>e.stopPropagation()}
             style={{background:B.bgCard,border:`1px solid ${B.goldBorder}`,borderRadius:16,padding:22,width:"100%",maxWidth:380,maxHeight:"88vh",overflowY:"auto"}}>
             {adding && (
-              <AlumnoForm inicial={VACIO} titulo="Nuevo alumno" error={err} planOpts={planNames}
+              <AlumnoForm inicial={{ ...VACIO, tipo: filter === "Participantes" ? "participante" : "alumno" }} elegirTipo error={err} planOpts={planNames}
                 onGuardar={guardarNuevo} onCancelar={cerrarTodo}/>
             )}
             {sel && editing && (
-              <AlumnoForm titulo="Editar alumno" planOpts={planNames}
-                inicial={{nombre:sel.nombre,pin:sel.pin,plan:sel.plan,abonadas:String(sel.abonadas),email:sel.email||"",tel:sel.tel||""}}
+              <AlumnoForm titulo={esParticipante(sel) ? "Editar participante" : "Editar alumno"} planOpts={planNames}
+                inicial={{nombre:sel.nombre,pin:sel.pin,plan:sel.plan,abonadas:String(sel.abonadas),email:sel.email||"",tel:sel.tel||"",tipo:sel.tipo||"alumno"}}
                 onGuardar={guardarEdit} onCancelar={()=>setEditing(false)}/>
             )}
             {sel && !editing && evalEdit && (
